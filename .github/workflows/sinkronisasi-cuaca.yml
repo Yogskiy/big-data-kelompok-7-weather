@@ -2,7 +2,8 @@ name: Sinkronisasi cuaca ke Supabase
 
 on:
   schedule:
-    - cron: '17 0 * * *' # 07.17 WIB
+    - cron: '17 7 * * *'
+      timezone: 'Asia/Jakarta'
   workflow_dispatch:
     inputs:
       from_date:
