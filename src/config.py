@@ -39,4 +39,4 @@ SUMMARY = [
     "vpd_rata2_kpa",
 ]
 LANES = {"etl": ("etl.weather_hourly", "etl.city_summary"),
-         "elt": ("elt.silver_clean", "elt.gold_city_summary")}
+         "elt": ("elt.weather_hourly", "elt.city_summary")}

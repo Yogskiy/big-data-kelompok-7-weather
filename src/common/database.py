@@ -74,7 +74,7 @@ class Database:
                     self.execute(f"CREATE SCHEMA IF NOT EXISTS {schema}")
             tables = [
                 ("source.weather_raw", RAW, "city, time"),
-                ("elt.bronze_raw", RAW, "city, time"),
+                ("elt.weather_raw", RAW, "city, time"),
                 ("reference.cities", META, "city"),
                 ("reference.weather_codes", list(CODES.columns), "weather_code"),
             ]
@@ -87,6 +87,15 @@ class Database:
                              f"({fields}, PRIMARY KEY ({key}))")
             self.execute(f"""CREATE TABLE IF NOT EXISTS {self.name('source.pending')} (
                 lane TEXT NOT NULL, day TEXT NOT NULL, PRIMARY KEY (lane, day))""")
+            # A database created before the ELT table rename may already have a
+            # complete source and no queued dates. Include all stored API days too.
+            if not self.scalar(f"SELECT EXISTS(SELECT 1 FROM {self.name('elt.weather_raw')})"):
+                self.execute(f"""
+                    INSERT INTO {self.name('source.pending')} (lane, day)
+                    SELECT DISTINCT 'elt', substr(time, 1, 10)
+                    FROM {self.name('source.weather_raw')} WHERE TRUE
+                    ON CONFLICT (lane, day) DO NOTHING
+                """)
             self.upsert("reference.cities", CITIES[META], ["city"])
             self.upsert("reference.weather_codes", CODES, ["weather_code"])
 

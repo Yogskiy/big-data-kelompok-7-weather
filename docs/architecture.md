@@ -1,4 +1,4 @@
-# Arsitektur pemrosesan cuaca
+# Pemrosesan cuaca dengan ETL dan ELT
 
 ## Satu sumber bersama
 
@@ -8,28 +8,36 @@ Pembaruan otomatis mencari hari pertama yang belum lengkap, mengambil ulang sedi
 
 ETL dan ELT membaca tabel yang sama. Pengambilan API tidak bergantung pada keberhasilan salah satu jalur.
 
-## Dua jalur
+## ETL · Extract, Transform, Load
+
+1. **Extract** — Python menjalankan `SELECT` pada `source.weather_raw` dan membaca hasilnya ke DataFrame pandas.
+2. **Transform** — [pandas dan NumPy](../src/etl/transform.py) membersihkan nilai cuaca, menambahkan kategori, dan menghitung ringkasan per kota di memori.
+3. **Load** — Python menyimpan kedua hasil ke SQLite melalui `sqlite3` atau ke PostgreSQL melalui `psycopg2`.
+
+## ELT · Extract, Load, Transform
+
+1. **Extract** — [Kueri SELECT](../src/elt/extract.py) memilih baris dari `source.weather_raw` untuk tanggal yang menunggu pemrosesan ELT.
+2. **Load** — [Perintah INSERT … SELECT](../src/elt/load.py) memuat baris tersebut ke `elt.weather_raw` tanpa mengubah nilai cuaca. Database menjalankan Extract dan Load dalam satu perintah SQL.
+3. **Transform** — SQLite atau PostgreSQL menjalankan [SQL pembersihan per jam](../src/elt/sql/weather_hourly.sql), kemudian [SQL ringkasan per kota](../src/elt/sql/city_summary.sql).
+
+## Tabel yang digunakan
 
 | Tabel PostgreSQL | Peran | Ukuran historis |
 |---|---|---|
 | `source.weather_raw` | Sumber gabungan yang terus bertambah | 210.528 × 23 |
 | `etl.weather_hourly` | Hasil pembersihan pandas | 210.528 × 26 |
 | `etl.city_summary` | Hasil agregasi pandas | 12 × 10 |
-| `elt.bronze_raw` | Salinan mentah yang dimuat oleh ELT | 210.528 × 23 |
-| `elt.silver_clean` | Hasil transformasi SQL atas Bronze | 210.528 × 26 |
-| `elt.gold_city_summary` | Hasil agregasi SQL atas Silver | 12 × 10 |
+| `elt.weather_raw` | Data mentah setelah Load | 210.528 × 23 |
+| `elt.weather_hourly` | Data per jam setelah Transform dengan SQL | 210.528 × 26 |
+| `elt.city_summary` | Ringkasan per kota dari data per jam | 12 × 10 |
 
-Pada SQLite, pemisah skema menjadi garis bawah. Sebagai contoh, `elt.silver_clean` menjadi `elt_silver_clean`. Tabel `reference.cities` dan `reference.weather_codes` memasok metadata dan label untuk SQL. Pandas membaca CSV referensi yang sama.
+Pada SQLite, pemisah skema menjadi garis bawah. Sebagai contoh, `elt.weather_hourly` menjadi `elt_weather_hourly`. Tabel `reference.cities` dan `reference.weather_codes` memasok metadata dan label untuk SQL. Pandas membaca CSV referensi yang sama.
 
 ### Contoh satu jam di Bogor
 
-Pada 14 Oktober 2024 pukul 18.00 WIB, **Bronze** menyimpan nilai sumber sebagaimana diterima. Kolom `precipitation` bernilai 0 mm, `rain` bernilai 0 mm, dan `showers` bernilai 15,8 mm. Data ini tetap tersedia untuk audit.
+Untuk Bogor pada 14 Oktober 2024 pukul 18.00 WIB, kedua jalur membaca `precipitation` sebesar 0 mm, `rain` sebesar 0 mm, dan `showers` sebesar 15,8 mm. Pada tahap Transform, penjumlahan `rain + showers` menghasilkan 15,8 mm dengan kategori hujan lebat.
 
-**Silver** memakai aturan proyek `rain + showers` dan menghasilkan 15,8 mm dengan kategori hujan lebat. Jam dan lokasi tetap sama. [Kueri Silver](../src/elt/sql/silver.sql) juga memperbaiki titik embun, mengisi probabilitas kosong, dan menambahkan label.
-
-**Gold** menghitung ringkasan dari seluruh baris Silver. Jam tersebut menyumbang 15,8 mm ke total Bogor dan menambah satu jam dengan hujan di atas 10 mm. Untuk 2024–2025, [kueri Gold](../src/elt/sql/gold.sql) menghasilkan 10.047,7 mm dan 117 jam di atas ambang itu untuk Bogor.
-
-Jalur ETL menghitung kedua hasil akhir dengan [pandas](../src/etl/transform.py) sebelum menyimpannya. ETL tidak membaca tabel ELT.
+ETL menghitung nilai 15,8 mm sebelum Load. ELT memuat ketiga nilai asli terlebih dahulu, lalu menghitung 15,8 mm di database. Pada kedua jalur, jam ini termasuk dalam 117 jam dengan hujan di atas 10 mm di Bogor selama 2024–2025.
 
 ## Pemulihan setelah gangguan
 
@@ -38,4 +46,4 @@ Jalur ETL menghitung kedua hasil akhir dengan [pandas](../src/etl/transform.py) 
 3. Jalankan kembali `python main.py` untuk memproses antrean yang tersisa tanpa mengunduh ulang. Jika pengunduhan API terputus, jalankan kembali `python main.py --sync` untuk melanjutkan pengisian.
 4. Saat kedua jalur dipilih, program membandingkan semua nilai keluaran setelah keduanya selesai. Perbedaan membuat perintah gagal. Setelah memperbaiki aturan yang bermasalah, jalankan `python main.py --rebuild`.
 
-Penulisan data per jam mencakup tanggal antrean serta baris dengan probabilitas mentah kosong karena median dapat berubah. Pandas masih membaca seluruh riwayat ke memori untuk menghitung median dan ringkasan. SQL menghitung median dari seluruh Bronze dan merangkum seluruh Silver. Perhatikan penggunaan memori dan waktu eksekusi seiring bertambahnya data.
+Penulisan data per jam mencakup tanggal antrean serta baris dengan probabilitas mentah kosong karena median dapat berubah. ETL membaca seluruh riwayat ke memori untuk menghitung median dan ringkasan. ELT menghitung median dari seluruh data mentah dan merangkum seluruh data bersih di database.

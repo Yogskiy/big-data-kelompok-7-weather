@@ -39,7 +39,7 @@ def validate_lane(db, lane):
         raise ValueError("Empty weather source")
     targets = [hourly]
     if lane == "elt":
-        targets.append(db.name("elt.bronze_raw"))
+        targets.append(db.name("elt.weather_raw"))
     for target in targets:
         if db.scalar(f"SELECT COUNT(*) FROM {target}") != total or db.scalar(f"""
             SELECT EXISTS(SELECT city, time FROM {source} EXCEPT SELECT city, time FROM {target})

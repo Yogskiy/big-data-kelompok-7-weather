@@ -7,15 +7,15 @@ SQL = Path(__file__).parent / "sql"
 
 def transform(db):
     tables = {
-        "bronze": db.name("elt.bronze_raw"),
-        "silver": db.name("elt.silver_clean"),
+        "raw": db.name("elt.weather_raw"),
+        "hourly": db.name("elt.weather_hourly"),
         "cities": db.name("reference.cities"),
         "codes": db.name("reference.weather_codes"),
         "pending": db.name("source.pending"),
     }
     for filename, target, columns, keys in (
-        ("silver.sql", "elt.silver_clean", CLEAN, ["city", "time"]),
-        ("gold.sql", "elt.gold_city_summary", SUMMARY, ["city"]),
+        ("weather_hourly.sql", "elt.weather_hourly", CLEAN, ["city", "time"]),
+        ("city_summary.sql", "elt.city_summary", SUMMARY, ["city"]),
     ):
         query = (SQL / filename).read_text(encoding="utf-8").format(**tables)
         updates = ", ".join(f"{col}=excluded.{col}" for col in columns if col not in keys)

@@ -2,7 +2,7 @@
 
 Setiap baris mewakili satu titik grid model untuk satu jam. [Daftar lokasi](../config/cities.csv) menyimpan koordinat permintaan. Kolom pada data mentah menyimpan koordinat dan elevasi grid yang dikembalikan Open-Meteo.
 
-## Sumber dan Bronze
+## Data mentah di sumber dan tabel ELT
 
 | Kolom | Arti dan satuan |
 |---|---|
@@ -26,7 +26,7 @@ Setiap baris mewakili satu titik grid model untuk satu jam. [Daftar lokasi](../c
 
 ## Keluaran per jam
 
-ETL dan Silver menghapus dua kolom salju dan menambahkan lima kolom berikut. Kolom `precipitation`, `dew_point_2m`, dan `precipitation_probability` mengikuti [aturan pembersihan](data_quality.md).
+Pada tahap Transform, ETL dan ELT menghapus dua kolom salju dan menambahkan lima kolom berikut. Kolom `precipitation`, `dew_point_2m`, dan `precipitation_probability` mengikuti [aturan pembersihan](data_quality.md).
 
 | Kolom | Isi |
 |---|---|

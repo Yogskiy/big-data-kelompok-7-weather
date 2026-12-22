@@ -1,7 +1,7 @@
--- Derive group medians from every available Bronze hour, including prior batches.
+-- Derive group medians from every available raw hour, including prior batches.
 WITH base AS (
     SELECT r.*, ROUND(CAST(r.rain + r.showers AS NUMERIC), 2) AS total_rain
-    FROM {bronze} r
+    FROM {raw} r
 ), ranked AS (
     SELECT weather_code, total_rain > 0 AS wet, precipitation_probability,
            ROW_NUMBER() OVER (
