@@ -1,0 +1,45 @@
+name: Sync West Java weather
+
+on:
+  schedule:
+    - cron: '17 0 * * *'  # 07.17 WIB
+  workflow_dispatch:
+    inputs:
+      from_date:
+        description: First day to fetch (YYYY-MM-DD)
+        type: string
+      through:
+        description: Last day to fetch, inclusive (YYYY-MM-DD)
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: weather-project-sync
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    if: vars.WEATHER_PROJECT_SYNC_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+          cache: pip
+      - run: python -m pip install -r requirements.txt
+      - name: Update shared source, ETL and ELT
+        env:
+          WEATHER_DATABASE_URL: ${{ secrets.WEATHER_DATABASE_URL }}
+          PGSSLMODE: require
+          FROM_DATE: ${{ inputs.from_date }}
+          THROUGH: ${{ inputs.through }}
+        shell: bash
+        run: |
+          args=()
+          if [[ -n "$FROM_DATE" ]]; then args+=(--from-date "$FROM_DATE"); fi
+          if [[ -n "$THROUGH" ]]; then args+=(--through "$THROUGH"); fi
+          python main.py --postgres --sync "${args[@]}"

@@ -1,0 +1,34 @@
+"""Seed the shared store once. Importing history never replaces later dates."""
+
+import pandas as pd
+
+from src.common.validation import validate_batch
+from src.config import CITIES, FIRST, HISTORY, LANES, LAST
+
+
+def enqueue(db, dates):
+    pending = pd.DataFrame([(lane, day) for lane in LANES for day in dates],
+                           columns=["lane", "day"])
+    db.upsert("source.pending", pending, ["lane", "day"])
+
+
+def store_batch(db, frame, start, end):
+    validate_batch(frame, start, end)
+    with db.transaction():
+        db.upsert("source.weather_raw", frame)
+        enqueue(db, pd.date_range(start, end).strftime("%Y-%m-%d"))
+
+
+def seed(db, *, rebuild=False):
+    raw = db.name("source.weather_raw")
+    expected = ((LAST - FIRST).days + 1) * 24 * len(CITIES)
+    with db.transaction():
+        count = db.scalar(f"SELECT COUNT(*) FROM {raw} WHERE time BETWEEN ? AND ?",
+                          (f"{FIRST}T00:00", f"{LAST}T23:00"))
+    if rebuild or count != expected:
+        frame = pd.read_csv(HISTORY, float_precision="round_trip")
+        store_batch(db, frame, FIRST, LAST)
+    if rebuild:
+        with db.transaction():
+            days = db.execute(f"SELECT DISTINCT substr(time, 1, 10) FROM {raw}").fetchall()
+            enqueue(db, [day for (day,) in days])

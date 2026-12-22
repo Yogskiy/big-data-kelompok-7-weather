@@ -1,0 +1,41 @@
+name: Pipeline tests
+
+on:
+  push:
+    branches: [wildan, main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_DB: weather_test
+          POSTGRES_USER: weather
+          POSTGRES_PASSWORD: local-test-only
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U weather -d weather_test"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+          cache: pip
+      - run: python -m pip install -r requirements.txt
+      - name: SQLite unit and integration tests
+        run: python -m unittest discover -v
+      - name: Verify PostgreSQL historical processing and rerun
+        env:
+          WEATHER_DATABASE_URL: postgresql://weather:local-test-only@127.0.0.1:5432/weather_test
+        run: |
+          python main.py --postgres
+          python main.py --postgres

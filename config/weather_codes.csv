@@ -1,0 +1,29 @@
+weather_code,weather_label
+0,Cerah (Clear sky)
+1,Cerah Berawan (Mainly clear)
+2,Berawan Sebagian (Partly cloudy)
+3,Berawan Tebal (Overcast)
+45,Kabut (Fog)
+48,Kabut dengan Endapan Es
+51,Gerimis Ringan (Light drizzle)
+53,Gerimis Sedang (Moderate drizzle)
+55,Gerimis Lebat (Dense drizzle)
+56,Gerimis Beku Ringan
+57,Gerimis Beku Lebat
+61,Hujan Ringan (Slight rain)
+63,Hujan Sedang (Moderate rain)
+65,Hujan Lebat (Heavy rain)
+66,Hujan Beku Ringan
+67,Hujan Beku Lebat
+71,Salju Ringan
+73,Salju Sedang
+75,Salju Lebat
+77,Butiran Salju
+80,Hujan Konvektif Ringan (Slight rain showers)
+81,Hujan Konvektif Sedang (Moderate rain showers)
+82,Hujan Konvektif Sangat Lebat (Violent rain showers)
+85,Hujan Salju Ringan
+86,Hujan Salju Lebat
+95,Badai Petir (Thunderstorm)
+96,Badai Petir dengan Hujan Es Ringan
+99,Badai Petir dengan Hujan Es Lebat

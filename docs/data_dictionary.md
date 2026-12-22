@@ -1,0 +1,49 @@
+# Kamus data
+
+Setiap baris mewakili satu titik grid model untuk satu jam. [Daftar lokasi](../config/cities.csv) menyimpan koordinat permintaan. Kolom pada data mentah menyimpan koordinat dan elevasi grid yang dikembalikan Open-Meteo.
+
+## Sumber dan Bronze
+
+| Kolom | Arti dan satuan |
+|---|---|
+| `city` | Nama kota atau kabupaten |
+| `time` | Waktu lokal WIB dalam format `YYYY-MM-DDTHH:MM` |
+| `latitude`, `longitude` | Derajat desimal |
+| `elevation_m` | Elevasi dalam meter |
+| `temperature_2m`, `dew_point_2m` | Suhu udara dan titik embun pada 2 m dalam °C |
+| `relative_humidity_2m` | Kelembapan relatif dalam persen |
+| `precipitation` | Presipitasi per jam dari sumber dalam mm |
+| `rain`, `showers` | Komponen hujan skala luas dan hujan konvektif dalam mm |
+| `snowfall`, `snow_depth` | Salju turun dalam cm dan kedalaman salju dalam m |
+| `precipitation_probability` | Probabilitas presipitasi dalam persen, dapat kosong di sumber |
+| `surface_pressure` | Tekanan permukaan dalam hPa |
+| `cloud_cover` | Tutupan awan dalam persen |
+| `visibility` | Jarak pandang dalam m |
+| `vapour_pressure_deficit` | Defisit tekanan uap (VPD) dalam kPa |
+| `wind_speed_10m` | Kecepatan angin pada 10 m dalam km/jam |
+| `weather_code` | Kode cuaca WMO sesuai [tabel referensi](../config/weather_codes.csv) |
+| `soil_temperature_0cm`, `soil_temperature_6cm`, `soil_temperature_18cm` | Suhu tanah pada tiga kedalaman dalam °C |
+
+## Keluaran per jam
+
+ETL dan Silver menghapus dua kolom salju dan menambahkan lima kolom berikut. Kolom `precipitation`, `dew_point_2m`, dan `precipitation_probability` mengikuti [aturan pembersihan](data_quality.md).
+
+| Kolom | Isi |
+|---|---|
+| `status_administratif`, `region` | Status kota atau kabupaten dan pengelompokan wilayah |
+| `weather_label` | Deskripsi kode cuaca |
+| `rain_intensity_category` | Kategori intensitas berdasarkan presipitasi hasil rekonsiliasi |
+| `vpd_stress_category` | Kategori kondisi transpirasi berdasarkan VPD |
+
+## Ringkasan kota
+
+Setiap baris menyimpan `city`, `status_administratif`, `region`, dan `elevation_m` dari jam pertama yang tersedia, disertai enam statistik untuk seluruh periode.
+
+| Kolom | Arti |
+|---|---|
+| `total_observasi` | Jumlah jam |
+| `suhu_rata2_c` | Rata-rata suhu udara dalam °C |
+| `total_curah_hujan_mm` | Jumlah presipitasi dalam mm |
+| `hujan_maks_per_jam_mm` | Presipitasi tertinggi dalam satu jam, dalam mm |
+| `jam_hujan_lebat` | Jumlah jam dengan presipitasi di atas 10 mm |
+| `vpd_rata2_kpa` | Rata-rata VPD dalam kPa |
