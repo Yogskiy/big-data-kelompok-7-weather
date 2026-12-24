@@ -1,6 +1,6 @@
 # Cuaca Jawa Barat · ETL dan ELT
 
-Proyek Big Data Kelompok 7 mengolah data cuaca per jam di 12 kota dan kabupaten Jawa Barat untuk kajian hujan lebat dan kondisi pertanian. Kedua jalur membaca sumber yang sama dan menyimpan hasil secara terpisah.
+Proyek Big Data Kelompok 7 mengolah data cuaca per jam di 12 kota dan kabupaten Jawa Barat sebagai persiapan untuk prediksi hujan. Kedua jalur membaca sumber yang sama dan menyimpan hasil secara terpisah.
 
 ## Urutan proses dan alat yang digunakan
 
@@ -90,7 +90,7 @@ Setel `WEATHER_DATABASE_URL` di lingkungan proses sesuai [.env.example](.env.exa
 | `python main.py --postgres --pipeline both --sync` | Ambil satu batch yang sama untuk kedua jalur dan tulis kedua hasil |
 | `python main.py --postgres --init` | Buat tabel, referensi, dan view pada database baru, lalu jalankan ELT |
 
-Pada server lokal dengan database kosong, CLI membuat tabel saat pertama dijalankan. Proyek Supabase yang sudah dimigrasikan tidak memerlukan `--init`. [Migrasi satu kali](sql/001_transition.sql) hanya untuk skema lama yang sudah diaudit.
+Pada server lokal dengan database kosong, CLI membuat tabel saat pertama dijalankan. Proyek Supabase yang sudah dimigrasikan tidak memerlukan `--init`. [Migrasi satu kali](sql/migrations/001_transition.sql) hanya untuk skema lama yang sudah diaudit.
 
 [Pengujian GitHub Actions](.github/workflows/tests.yml) menggunakan SQLite dan PostgreSQL sementara. Sinkronisasi harian dijeda selama penyesuaian skema. Workflow lama di `main` masih memakai nama tabel sebelumnya. Jangan jalankan secara manual atau aktifkan kembali sebelum disesuaikan. Push ke `wildan` hanya memicu pengujian.
 
@@ -98,7 +98,8 @@ Pada server lokal dengan database kosong, CLI membuat tabel saat pertama dijalan
 
 - [Langkah ETL dan ELT, contoh data, dan cara mengulang pemrosesan](docs/architecture.md)
 - [Kamus data dan satuan](docs/data_dictionary.md)
-- [Aturan pembersihan dan validasi](docs/data_quality.md)
+- [Aturan pembersihan, perubahan pola presipitasi dan validasi](docs/data_quality.md)
+- [Data untuk prediksi hujan dan risiko kebocoran target](docs/rain_prediction.md) · [Contoh SQL satu jam ke depan](sql/examples/rain_next_hour.sql)
 
 Data berasal dari [Open-Meteo Historical Forecast API](https://open-meteo.com/en/docs/historical-forecast-api) dengan atribusi [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Data merupakan keluaran model cuaca. Proyek ini belum memvalidasi hasil terhadap kejadian banjir atau hasil panen.
 

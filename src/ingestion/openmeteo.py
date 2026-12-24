@@ -1,4 +1,4 @@
-"""Fetch the same weather model, locations and fields as the historical CSV."""
+"""Fetch the same locations and hourly fields using Open-Meteo's default model selection."""
 
 import pandas as pd
 import requests

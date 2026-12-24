@@ -1,5 +1,7 @@
 """Validate raw coverage, each lane and parity between final outputs."""
 
+from datetime import date
+
 import numpy as np
 import pandas as pd
 
@@ -31,12 +33,49 @@ def validate_batch(frame, start, end):
             raise ValueError(f"Invalid percentage in {col}")
 
 
+def hourly_key_sql(db, column):
+    """Raw keys must be canonical, whole WIB hours. Normalize invalid dates too."""
+    if db.postgres:
+        return f"""to_char(date_trunc('hour', {column}::timestamp), 'YYYY-MM-DD"T"HH24:MI')"""
+    return f"strftime('%Y-%m-%dT%H:00', julianday({column}))"
+
+
+def validate_calendar(db, source, *, first=None, last=None):
+    """Check a continuous calendar, even if the same hour is missing from both tables.
+
+    The raw primary key (city, time) is unique. With canonical timestamps, the
+    expected endpoints and count per city therefore prove full hourly coverage.
+    """
+    bounds, params = [], []
+    if first is not None:
+        bounds.append("time >= ?")
+        params.append(f"{first}T00:00")
+    if last is not None:
+        bounds.append("time <= ?")
+        params.append(f"{last}T23:00")
+    where = "WHERE " + " AND ".join(bounds) if bounds else ""
+    rows = db.execute(f"""
+        SELECT city, MIN(time), MAX(time), COUNT(*),
+               SUM(CASE WHEN time = {hourly_key_sql(db, 'time')} THEN 0 ELSE 1 END)
+        FROM {source} {where} GROUP BY city
+    """, tuple(params)).fetchall()
+    if {r[0] for r in rows} != set(CITIES.city):
+        raise ValueError(f"Missing or unexpected cities in {source}")
+    if any(r[4] for r in rows):
+        raise ValueError(f"Invalid timestamp in {source}. Expected YYYY-MM-DDTHH:00 WIB")
+    start = first or date.fromisoformat(min(r[1] for r in rows)[:10])
+    end = last or date.fromisoformat(max(r[2] for r in rows)[:10])
+    expected = ((end - start).days + 1) * 24
+    for city, lo, hi, n, _ in rows:
+        if (lo, hi, n) != (f"{start}T00:00", f"{end}T23:00", expected):
+            raise ValueError(f"Incomplete hourly calendar for {city} in {source} ({start} to {end})")
+    return expected * len(rows)
+
+
 def validate_lane(db, lane):
     source = db.name(db.raw_table)
     hourly, summary = map(db.name, LANES[lane])
-    total = db.scalar(f"SELECT COUNT(*) FROM {source}")
-    if not total:
-        raise ValueError("Empty weather source")
+    total = validate_calendar(db, source)
     targets = [hourly]
     if lane == "elt" and not db.postgres:
         targets.append(db.name("elt.weather_raw"))

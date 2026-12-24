@@ -6,11 +6,13 @@ CSV historis memuat satu baris untuk setiap kota dan jam selama 2024–2025. Mul
 
 ## ELT · Extract, Load, Transform
 
-1. **Extract**. [Modul Python](../src/elt/postgres.py) memeriksa riwayat yang sudah tersedia. Jika tabel mentah kosong, pandas membaca CSV. Jika riwayat belum lengkap, program berhenti agar penyebabnya bisa diperiksa. Opsi API menggunakan requests untuk mengambil satu respons per kota dalam setiap batch.
-2. **Load**. [Validasi](../src/common/validation.py) memeriksa kunci dan kelengkapan data. Python menyimpan nilai asli ke `cuaca_jabar_elt_raw` melalui psycopg2. Kunci `(city, time)` memungkinkan pembaruan jam yang sama tanpa duplikasi. Nilai probabilitas kosong tetap kosong.
+1. **Extract**. [Modul Python](../src/elt/extract.py) memeriksa riwayat yang sudah tersedia. Jika tabel mentah kosong, pandas membaca CSV. Jika riwayat belum lengkap, program berhenti agar penyebabnya bisa diperiksa. Opsi API menggunakan requests untuk mengambil satu respons per kota dalam setiap batch.
+2. **Load**. [Validasi](../src/common/validation.py) memeriksa kunci dan kelengkapan data. [Modul Load](../src/elt/load.py) menyimpan nilai asli ke `cuaca_jabar_elt_raw` melalui psycopg2. Kunci `(city, time)` memungkinkan pembaruan jam yang sama tanpa duplikasi. Nilai probabilitas kosong tetap kosong.
 3. **Transform**. PostgreSQL menjalankan [SQL pembersihan](../src/elt/sql/weather_hourly.sql) untuk seluruh tabel mentah, menggabungkan tiga referensi, dan membandingkan hasil dengan data bersih menggunakan `EXCEPT`. Hanya baris baru atau berubah yang ditulis. [Ringkasan per kota](../src/elt/sql/city_summary.sql) dihitung saat view dibaca.
 
 [Notebook Colab](../notebooks/ELT_Pipeline.ipynb) dan perintah `python main.py --postgres` memakai fungsi yang sama. Keduanya memeriksa isi referensi terhadap berkas di `config/`. Setiap proses penulisan data mentah diselesaikan sebelum Transform. Jika Transform gagal, hasil bersih sebelumnya tetap tersedia. Perbaiki masalah dan ulangi perintah tanpa `--sync` untuk menggunakan data mentah yang sudah disimpan.
+
+[Orkestrasi ELT](../src/elt/pipeline.py) memakai pemeriksaan [referensi dan imputasi](../src/elt/validation.py), [kalender](../src/common/validation.py), serta [laporan](../src/elt/report.py) untuk notebook. [Jalur SQLite](../src/elt/sqlite.py) menangani antrean pengujian lokal. Berkas `postgres.py` hanya menjaga kompatibilitas impor notebook versi sebelumnya.
 
 ## ETL · Extract, Transform, Load
 
@@ -31,7 +33,7 @@ CSV historis memuat satu baris untuk setiap kota dan jam selama 2024–2025. Mul
 | `cuaca_jabar_elt_city_summary` | View | Ringkasan hasil ELT per kota |
 | `cuaca_jabar_etl_city_summary` | View | Ringkasan hasil ETL per kota |
 
-[Migrasi](../sql/001_transition.sql) mengganti nama tiga tabel data tanpa menyalin ulang observasi. Dua ringkasan lama tetap tersimpan di skema `weather_archive`. Kedua view menggunakan hak akses pemanggil. Tidak ada kebijakan akses publik baru. Kolom waktu mengikuti [kamus data](data_dictionary.md).
+[Migrasi](../sql/migrations/001_transition.sql) mengganti nama tiga tabel data tanpa menyalin ulang observasi. Dua ringkasan lama tetap tersimpan di skema `weather_archive`. Kedua view menggunakan hak akses pemanggil. Tidak ada kebijakan akses publik baru. Kolom waktu mengikuti [kamus data](data_dictionary.md).
 
 ## Contoh satu jam di Bogor
 

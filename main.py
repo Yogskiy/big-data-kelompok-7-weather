@@ -11,13 +11,13 @@ from src.common.database import connect
 from src.common.validation import compare_outputs, validate_lane
 from src.config import LANES, ROOT, TIMEZONE
 from src.elt import pipeline as elt
-from src.elt.postgres import extract_history, load_history, publish
+from src.elt import sqlite as local_elt
 from src.etl import pipeline as etl
 from src.ingestion.historical import seed
 from src.ingestion.incremental import FIRST_UPDATE, sync
 from src.ingestion.openmeteo import session
 
-PIPELINES = {"etl": etl.run, "elt": elt.run}
+PIPELINES = {"etl": etl.run, "elt": local_elt.run}
 
 
 def process(db, pipeline="both"):
@@ -64,19 +64,16 @@ def run_postgres(db, args, through):
         db.initialize()
     run_elt = args.pipeline in ("elt", "both")
     run_etl = args.pipeline in ("etl", "both")
-    with connect(args.sqlite) if run_etl else nullcontext() as local:
-        if run_elt:
-            load_history(db, extract_history(db))
+    local_context = connect(args.sqlite) if run_etl else nullcontext()
+    with local_context as local:
         if run_etl:
             seed(local)
-        if args.sync:
-            with session() as client:
-                if run_elt:
-                    sync(db, client, through, args.from_date, also_load=local)
-                else:
-                    sync(local, client, through, args.from_date)
         if run_elt:
-            print("ELT", publish(db))
+            print("ELT", elt.run(db, through=through if args.sync else None,
+                                 start=args.from_date, also_load=local))
+        elif args.sync:
+            with session() as client:
+                sync(local, client, through, args.from_date)
         if run_etl:
             # ETL consumes the local source and uploads clean rows only.
             process(local, "etl")

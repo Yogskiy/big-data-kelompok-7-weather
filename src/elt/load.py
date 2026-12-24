@@ -1,11 +1,15 @@
-from src.config import RAW
+"""Load validated observations before the separate SQL transformation."""
+
+from src.config import FIRST, LAST
+from src.ingestion.historical import store_batch
 
 
-def load(db, raw_select):
-    columns = ", ".join(RAW)
-    updates = ", ".join(f"{col}=excluded.{col}" for col in RAW if col not in ("city", "time"))
-    db.execute(f"""
-        INSERT INTO {db.name('elt.weather_raw')} ({columns})
-        {raw_select}
-        ON CONFLICT (city, time) DO UPDATE SET {updates}
-    """)
+def load_history(db, frame):
+    if frame is not None:
+        store_batch(db, frame, FIRST, LAST)
+
+
+def load_update(db, batch):
+    if batch is not None:
+        frame, start, end = batch
+        store_batch(db, frame, start, end)
