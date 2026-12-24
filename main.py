@@ -2,20 +2,23 @@
 
 import argparse
 import os
-from contextlib import nullcontext
 from datetime import date, datetime, timedelta
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
 from src.common.database import connect
-from src.common.validation import compare_outputs, validate_lane
+from src.common.validation import compare_outputs, validate_batch, validate_lane
 from src.config import LANES, ROOT, TIMEZONE
 from src.elt import pipeline as elt
 from src.elt import sqlite as local_elt
+from src.elt.extract import extract_history
+from src.elt.load import load_history
 from src.etl import pipeline as etl
-from src.ingestion.historical import seed
-from src.ingestion.incremental import FIRST_UPDATE, sync
-from src.ingestion.openmeteo import session
+from src.etl.load import load_batch
+from src.etl.transform import transform
+from src.ingestion.historical import seed, store_batch
+from src.ingestion.incremental import FIRST_UPDATE, date_ranges, sync, update_days
+from src.ingestion.openmeteo import fetch_batch, session
 
 PIPELINES = {"etl": etl.run, "elt": local_elt.run}
 
@@ -56,6 +59,24 @@ def export(db, pipeline, directory):
                 df.to_csv(folder / (table.split(".")[1] + ".csv"), index=False)
 
 
+def sync_postgres(db, client, pipeline, through, start=None):
+    """Fetch each requested day once, even when the two lanes are at different dates."""
+    etl_days = (update_days(db, through, start, table="etl.weather_hourly")
+                if pipeline in ("etl", "both") else set())
+    elt_days = update_days(db, through, start) if pipeline in ("elt", "both") else set()
+    for first, last in date_ranges(etl_days | elt_days):
+        raw = fetch_batch(client, first, last)
+        validate_batch(raw, first, last)
+        for lo, hi in date_ranges(day for day in elt_days if first <= day <= last):
+            batch = raw.loc[raw.time.str[:10].between(str(lo), str(hi))]
+            store_batch(db, batch, lo, hi)
+            print(f"ELT raw {lo} through {hi} | {len(batch):,} city-hours")
+        selected = {str(day) for day in etl_days if first <= day <= last}
+        if selected:
+            batch = raw.loc[raw.time.str[:10].isin(selected)]
+            print("ETL", batch.time.min(), batch.time.max(), load_batch(db, transform(batch)))
+
+
 def run_postgres(db, args, through):
     # The local test service starts with an empty database on loopback.
     # Never provision remote schemas just by connecting.
@@ -64,22 +85,17 @@ def run_postgres(db, args, through):
         db.initialize()
     run_elt = args.pipeline in ("elt", "both")
     run_etl = args.pipeline in ("etl", "both")
-    local_context = connect(args.sqlite) if run_etl else nullcontext()
-    with local_context as local:
-        if run_etl:
-            seed(local)
-        if run_elt:
-            print("ELT", elt.run(db, through=through if args.sync else None,
-                                 start=args.from_date, also_load=local))
-        elif args.sync:
-            with session() as client:
-                sync(local, client, through, args.from_date)
-        if run_etl:
-            # ETL consumes the local source and uploads clean rows only.
-            process(local, "etl")
-            clean = local.frame("SELECT * FROM etl_weather_hourly")
-            with db.transaction():
-                db.upsert("etl.weather_hourly", clean)
+    if run_etl:
+        print("ETL history", etl.load_history(db) or "already complete")
+    if run_elt:
+        load_history(db, extract_history(db))
+    if args.sync:
+        with session() as client:
+            sync_postgres(db, client, args.pipeline, through, args.from_date)
+    if run_etl:
+        print(f"ETL | {etl.audit(db):,} hourly records")
+    if run_elt:
+        print("ELT", elt.publish(db))
     if args.export:
         export(db, args.pipeline, ROOT / "data/output")
 

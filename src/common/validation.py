@@ -5,19 +5,23 @@ from datetime import date
 import numpy as np
 import pandas as pd
 
-from src.config import CITIES, CLEAN, CODES, LANES, OPTIONAL, RAW
+from src.config import CITIES, CLEAN, CODES, FIRST, LANES, OPTIONAL, RAW
+
+
+def validate_keys(frame, days):
+    hours = [f"{day}T{hour:02d}:00" for day in days for hour in range(24)]
+    expected = pd.MultiIndex.from_product(
+        [CITIES.city, hours], names=["city", "time"]
+    )
+    keys = pd.MultiIndex.from_frame(frame[["city", "time"]])
+    if len(keys) != len(expected) or not keys.is_unique or not keys.isin(expected).all():
+        raise ValueError("Missing, duplicate or unexpected city-hour")
 
 
 def validate_batch(frame, start, end):
     if start > end or list(frame.columns) != RAW:
         raise ValueError("Invalid date range or raw schema")
-    hours = pd.date_range(start, periods=((end - start).days + 1) * 24, freq="h")
-    expected = pd.MultiIndex.from_product(
-        [CITIES.city, hours.strftime("%Y-%m-%dT%H:%M")], names=["city", "time"]
-    )
-    keys = pd.MultiIndex.from_frame(frame[["city", "time"]])
-    if len(keys) != len(expected) or not keys.is_unique or not keys.isin(expected).all():
-        raise ValueError(f"Missing, duplicate or unexpected city-hour in {start} through {end}")
+    validate_keys(frame, pd.date_range(start, end).strftime("%Y-%m-%d"))
     if frame.drop(columns=list(OPTIONAL)).isna().any().any():
         raise ValueError("Missing required source values")
     numeric = frame.drop(columns=["city", "time"])
@@ -34,7 +38,7 @@ def validate_batch(frame, start, end):
 
 
 def hourly_key_sql(db, column):
-    """Raw keys must be canonical, whole WIB hours. Normalize invalid dates too."""
+    """Text keys must be canonical, whole WIB hours. Normalize invalid dates too."""
     if db.postgres:
         return f"""to_char(date_trunc('hour', {column}::timestamp), 'YYYY-MM-DD"T"HH24:MI')"""
     return f"strftime('%Y-%m-%dT%H:00', julianday({column}))"
@@ -43,7 +47,7 @@ def hourly_key_sql(db, column):
 def validate_calendar(db, source, *, first=None, last=None):
     """Check a continuous calendar, even if the same hour is missing from both tables.
 
-    The raw primary key (city, time) is unique. With canonical timestamps, the
+    The primary key (city, time) is unique. With canonical timestamps, the
     expected endpoints and count per city therefore prove full hourly coverage.
     """
     bounds, params = [], []
@@ -73,8 +77,11 @@ def validate_calendar(db, source, *, first=None, last=None):
 
 
 def validate_lane(db, lane):
+    hourly = db.name(LANES[lane][0])
+    if db.postgres and lane == "etl":
+        total = validate_calendar(db, hourly, first=FIRST)
+        return validate_clean(db, lane, total)
     source = db.name(db.raw_table)
-    hourly, summary = map(db.name, LANES[lane])
     total = validate_calendar(db, source)
     targets = [hourly]
     if lane == "elt" and not db.postgres:
@@ -85,6 +92,11 @@ def validate_lane(db, lane):
             SELECT EXISTS(SELECT city, {hour} FROM {source} EXCEPT SELECT city, time FROM {target})
         """):
             raise ValueError(f"Incomplete coverage in {target}")
+    return validate_clean(db, lane, total)
+
+
+def validate_clean(db, lane, total):
+    hourly, summary = map(db.name, LANES[lane])
     nulls = " OR ".join(f"{col} IS NULL" for col in CLEAN)
     if db.scalar(f"""SELECT COUNT(*) FROM {hourly}
                      WHERE ABS(precipitation - (rain + showers)) > 0.0051

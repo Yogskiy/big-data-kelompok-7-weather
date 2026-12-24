@@ -2,6 +2,7 @@
 
 import sqlite3
 from contextlib import contextmanager
+from itertools import islice
 from pathlib import Path
 
 import pandas as pd
@@ -68,21 +69,29 @@ class Database:
 
     def upsert(self, table, frame, keys=("city", "time")):
         if frame.empty:
-            return
+            return 0
         columns = list(frame.columns)
-        updates = ", ".join(f"{c}=excluded.{c}" for c in columns if c not in keys)
+        values_to_set = [c for c in columns if c not in keys]
+        updates = ", ".join(f"{c}=excluded.{c}" for c in values_to_set)
         action = "UPDATE SET " + updates if updates else "NOTHING"
-        stmt = (f"INSERT INTO {self.name(table)} ({', '.join(columns)}) VALUES {{values}} "
+        if self.postgres and updates:
+            changes = " OR ".join(f"dest.{c} IS DISTINCT FROM excluded.{c}" for c in values_to_set)
+            action += " WHERE " + changes
+        stmt = (f"INSERT INTO {self.name(table)} AS dest ({', '.join(columns)}) VALUES {{values}} "
                 f"ON CONFLICT ({', '.join(keys)}) DO {action}")
         # itertuples supplies native numbers. Convert pandas NaN to SQL NULL.
         rows = frame.astype(object).where(frame.notna(), None).itertuples(index=False, name=None)
         if self.postgres:
             from psycopg2.extras import execute_values
+            affected = 0
             with self.conn.cursor() as cursor:
-                execute_values(cursor, stmt.format(values="%s"), rows, page_size=2000)
-        else:
-            values = "(" + ", ".join("?" for _ in columns) + ")"
-            self.conn.executemany(stmt.format(values=values), rows)
+                # rowcount covers only the final statement in execute_values.
+                while page := list(islice(rows, 2000)):
+                    execute_values(cursor, stmt.format(values="%s"), page, page_size=len(page))
+                    affected += cursor.rowcount
+            return affected
+        values = "(" + ", ".join("?" for _ in columns) + ")"
+        return self.conn.executemany(stmt.format(values=values), rows).rowcount
 
     def is_empty(self):
         with self.transaction():
