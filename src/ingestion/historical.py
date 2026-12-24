@@ -15,12 +15,13 @@ def enqueue(db, dates):
 def store_batch(db, frame, start, end):
     validate_batch(frame, start, end)
     with db.transaction():
-        db.upsert("source.weather_raw", frame)
-        enqueue(db, pd.date_range(start, end).strftime("%Y-%m-%d"))
+        db.upsert(db.raw_table, frame)
+        if not db.postgres:
+            enqueue(db, pd.date_range(start, end).strftime("%Y-%m-%d"))
 
 
 def seed(db, *, rebuild=False):
-    raw = db.name("source.weather_raw")
+    raw = db.name(db.raw_table)
     expected = ((LAST - FIRST).days + 1) * 24 * len(CITIES)
     with db.transaction():
         count = db.scalar(f"SELECT COUNT(*) FROM {raw} WHERE time BETWEEN ? AND ?",
@@ -28,7 +29,7 @@ def seed(db, *, rebuild=False):
     if rebuild or count != expected:
         frame = pd.read_csv(HISTORY, float_precision="round_trip")
         store_batch(db, frame, FIRST, LAST)
-    if rebuild:
+    if rebuild and not db.postgres:
         with db.transaction():
             days = db.execute(f"SELECT DISTINCT substr(time, 1, 10) FROM {raw}").fetchall()
             enqueue(db, [day for (day,) in days])

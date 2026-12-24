@@ -26,9 +26,10 @@ class IngestionTests(unittest.TestCase):
         payload = dict(hourly=hourly, utc_offset_seconds=25200, latitude=-6,
                        longitude=107, elevation=200)
         client.get.return_value.json.return_value = payload
-        with connect(":memory:") as db:
-            sync(db, client, DAY)
+        with connect(":memory:") as db, connect(":memory:") as second:
+            sync(db, client, DAY, also_load=second)
             self.assertEqual(client.get.call_count, len(CITIES))
+            self.assertEqual(second.scalar("SELECT COUNT(*) FROM source_weather_raw"), 288)
             sync(db, client, DAY)
             self.assertEqual(db.scalar("SELECT COUNT(*) FROM source_weather_raw"), 288)
             self.assertEqual(db.scalar("SELECT COUNT(*) FROM source_pending"), 2)

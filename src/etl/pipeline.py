@@ -7,6 +7,5 @@ def run(db, days):
     raw = extract(db)
     clean = transform(raw)
     summary = summarize(clean)
-    # New readings can change group medians for previously imputed hours.
-    changed = raw.time.str[:10].isin(days) | raw.precipitation_probability.isna()
+    changed = raw.time.str[:10].isin(days)
     load(db, clean.loc[changed], summary)

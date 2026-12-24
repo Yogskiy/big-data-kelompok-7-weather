@@ -9,10 +9,11 @@ WITH totals AS (
     FROM {hourly}
     GROUP BY city
 )
-SELECT t.city, s.status_administratif, s.region, s.elevation_m, t.n,
-       ROUND(t.temperature_sum / t.n) / 100.0,
-       t.rain_sum / 100.0, t.peak, t.heavy_hours,
-       ROUND(t.vpd_sum / t.n) / 100.0
+SELECT t.city, s.status_administratif, s.region, s.elevation_m, t.n AS total_observasi,
+       ROUND(t.temperature_sum / t.n) / 100.0 AS suhu_rata2_c,
+       t.rain_sum / 100.0 AS total_curah_hujan_mm, t.peak AS hujan_maks_per_jam_mm,
+       t.heavy_hours AS jam_hujan_lebat,
+       ROUND(t.vpd_sum / t.n) / 100.0 AS vpd_rata2_kpa
 FROM totals t
 JOIN {hourly} s ON s.city = t.city AND s.time = t.first_hour
 WHERE TRUE

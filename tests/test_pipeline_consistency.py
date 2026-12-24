@@ -39,7 +39,7 @@ class IntegrationTests(unittest.TestCase):
             self.assertEqual(db.scalar("SELECT COUNT(*) FROM elt_weather_hourly"), 288)
             process(db)
             self.assertEqual(db.scalar("SELECT COUNT(*) FROM etl_weather_hourly "
-                                       "WHERE time='2026-01-01T00:00' AND precipitation_probability=80"), 12)
+                                       "WHERE time='2026-01-01T00:00' AND precipitation_probability=89"), 12)
             frame.loc[0, "rain"] = 10
             for _ in range(2):
                 store_batch(db, frame, day, day)
@@ -70,6 +70,7 @@ class IntegrationTests(unittest.TestCase):
     def test_unavailable_median_preserves_raw_and_fails_both_lanes(self):
         with connect(":memory:") as db:
             data = sample()
+            data["weather_code"] = 99
             data["precipitation_probability"] = float("nan")
             store_batch(db, data, DAY, DAY)
             with self.assertRaises(ExceptionGroup) as failure:

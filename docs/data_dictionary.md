@@ -7,7 +7,7 @@ Setiap baris mewakili satu titik grid model untuk satu jam. [Daftar lokasi](../c
 | Kolom | Arti dan satuan |
 |---|---|
 | `city` | Nama kota atau kabupaten |
-| `time` | Waktu lokal WIB dalam format `YYYY-MM-DDTHH:MM` |
+| `time` | Waktu lokal WIB dalam format `YYYY-MM-DDTHH:MM` pada CSV, data mentah, dan keluaran ETL. PostgreSQL menyimpan waktu keluaran ELT sebagai `timestamp` lokal WIB |
 | `latitude`, `longitude` | Derajat desimal |
 | `elevation_m` | Elevasi dalam meter |
 | `temperature_2m`, `dew_point_2m` | Suhu udara dan titik embun pada 2 m dalam °C |

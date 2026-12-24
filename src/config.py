@@ -13,6 +13,7 @@ TIMEZONE = "Asia/Jakarta"
 ENDPOINT = "https://historical-forecast-api.open-meteo.com/v1/forecast"
 CITIES = pd.read_csv(ROOT / "config/cities.csv")
 CODES = pd.read_csv(ROOT / "config/weather_codes.csv")
+MEDIANS = pd.read_csv(ROOT / "config/precipitation_medians.csv")
 HOURLY = [
     "temperature_2m", "relative_humidity_2m", "dew_point_2m",
     "precipitation", "rain", "showers", "snowfall", "snow_depth",

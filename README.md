@@ -8,13 +8,13 @@ Proyek Big Data Kelompok 7 mengolah data cuaca per jam di 12 kota dan kabupaten 
 flowchart LR
     subgraph elt["ELT"]
         direction LR
-        D["Extract<br/>SQL SELECT"] --> E["Load<br/>SQL INSERT … SELECT"]
-        E --> F["Transform<br/>SQL (SQLite/PostgreSQL)"]
+        D["Extract<br/>Python · pandas · requests"] --> E["Load<br/>psycopg2 · Supabase"]
+        E --> F["Transform<br/>SQL · PostgreSQL"]
     end
     subgraph etl["ETL"]
         direction LR
-        A["Extract<br/>SQL SELECT + pandas"] --> B["Transform<br/>pandas + NumPy"]
-        B --> C["Load<br/>sqlite3 atau psycopg2"]
+        A["Extract<br/>Python · pandas · requests"] --> B["Transform<br/>pandas + NumPy"]
+        B --> C["Load<br/>psycopg2 · Supabase"]
     end
     classDef extract fill:#e0f2fe,stroke:#0284c7,color:#0c4a6e
     classDef transform fill:#f3e8ff,stroke:#9333ea,color:#581c87
@@ -26,15 +26,25 @@ flowchart LR
     style elt fill:#f8fafc,stroke:#94a3b8,color:#0f172a
 ```
 
-**ETL (Extract, Transform, Load)** membaca data ke Python, membersihkan dan meringkasnya dengan pandas dan NumPy, lalu menyimpan hasil melalui `sqlite3` atau `psycopg2`.
+**ELT (Extract, Load, Transform)** mengambil CSV dan pembaruan API di Python. Supabase menyimpan baris asli di `cuaca_jabar_elt_raw`. SQL di PostgreSQL membersihkan data ke `cuaca_jabar_elt_clean` dan menghitung ringkasan kota melalui view.
 
-**ELT (Extract, Load, Transform)** memilih data dengan SQL, memuatnya ke tabel mentah ELT, lalu menjalankan SQL di dalam database untuk menghasilkan data bersih per jam dan ringkasan per kota.
+**ETL (Extract, Transform, Load)** memakai CSV dan API yang sama. Python membersihkan data secara lokal dengan pandas dan NumPy sebelum mengirim hasil ke `cuaca_jabar_etl_clean`.
+
+## ELT di Google Colab
+
+[Buka notebook ELT di Colab](https://colab.research.google.com/github/Yogskiy/big-data-kelompok-7-weather/blob/wildan/notebooks/ELT_Pipeline.ipynb) · [Lihat kode notebook](notebooks/ELT_Pipeline.ipynb)
+
+1. Simpan URL PostgreSQL Supabase di Colab Secrets dengan nama `WEATHER_DATABASE_URL`. Izinkan akses hanya untuk notebook ini. Gunakan koneksi yang dapat membaca referensi dan menulis kedua tabel ELT.
+2. Jalankan semua sel. Notebook memuat modul proyek dari branch `wildan`, menampilkan cakupan data, lalu menjalankan SQL dan memeriksa hasil. Tabel mentah yang sudah lengkap tidak perlu diisi ulang dari CSV.
+3. Biarkan `AMBIL_API = False` untuk mengolah data yang tersedia. Ubah menjadi `True` bila ingin mengambil hingga 31 hari dari Open-Meteo. Tahap Load menyimpan hasil API sebelum Transform.
+
+Notebook menulis ke database yang dipilih. Untuk latihan tanpa Supabase, gunakan SQLite lokal sesuai langkah di bawah.
 
 ## Sumber data
 
-[CSV historis](data/raw/weather_jabar_historical.csv) memuat **210.528 baris** dari 1 Januari 2024 sampai 31 Desember 2025 WIB. Setiap lokasi memiliki 17.544 jam. Pembaruan API menambahkan hingga 288 pasangan `(city, time)` setiap hari ke tabel sumber. CSV historis tetap sama agar hasil awal bisa direproduksi.
+[CSV historis](data/raw/weather_jabar_historical.csv) memuat **210.528 baris** dari 1 Januari 2024 sampai 31 Desember 2025 WIB. Setiap lokasi memiliki 17.544 jam. Pembaruan API menambahkan hingga 288 pasangan `(city, time)` setiap hari ke data mentah ELT. CSV historis tetap sama agar hasil awal bisa direproduksi.
 
-## Menjalankan kedua jalur
+## Menjalankan kedua jalur secara lokal
 
 Gunakan Python 3.12. Dari direktori proyek, jalankan perintah berikut di PowerShell.
 
@@ -70,9 +80,19 @@ Jalankan `--rebuild` setelah mengubah aturan transformasi atau referensi. Untuk 
 
 ## PostgreSQL dan otomatisasi
 
-Gunakan database khusus proyek. Setel `WEATHER_DATABASE_URL` di lingkungan proses sesuai format [.env.example](.env.example), lalu jalankan `python main.py --postgres`. Program hanya membaca variabel ini jika `--postgres` diberikan. Program tidak memuat berkas `.env` secara otomatis. Pengguna database memerlukan izin membuat skema dan tabel proyek.
+Setel `WEATHER_DATABASE_URL` di lingkungan proses sesuai [.env.example](.env.example). Program tidak memuat berkas `.env` secara otomatis. Gunakan PostgreSQL 15 atau lebih baru.
 
-[Pengujian GitHub Actions](.github/workflows/tests.yml) menggunakan SQLite dan layanan PostgreSQL sementara. [Sinkronisasi](.github/workflows/sync-weather.yml) memakai secret terpisah `WEATHER_DATABASE_URL` dan hanya berjalan jika variabel repositori `WEATHER_PROJECT_SYNC_ENABLED` bernilai `true`. Jadwal 07.17 WIB berlaku saat workflow tersedia di branch default. Push kode tidak menjalankan sinkronisasi.
+| Perintah | Dampak pada database |
+|---|---|
+| `python main.py --postgres` | Hanya ELT. Periksa referensi, isi riwayat bila tabel kosong, lalu jalankan Transform |
+| `python main.py --postgres --sync` | ELT dengan pembaruan dari API, termasuk pengambilan ulang tiga hari terakhir dalam rentang |
+| `python main.py --postgres --pipeline etl` | Kirim data bersih dari pemrosesan lokal ke tabel ETL |
+| `python main.py --postgres --pipeline both --sync` | Ambil satu batch yang sama untuk kedua jalur dan tulis kedua hasil |
+| `python main.py --postgres --init` | Buat tabel, referensi, dan view pada database baru, lalu jalankan ELT |
+
+Pada server lokal dengan database kosong, CLI membuat tabel saat pertama dijalankan. Proyek Supabase yang sudah dimigrasikan tidak memerlukan `--init`. [Migrasi satu kali](sql/001_transition.sql) hanya untuk skema lama yang sudah diaudit.
+
+[Pengujian GitHub Actions](.github/workflows/tests.yml) menggunakan SQLite dan PostgreSQL sementara. Sinkronisasi harian dijeda selama penyesuaian skema. Workflow lama di `main` masih memakai nama tabel sebelumnya. Jangan jalankan secara manual atau aktifkan kembali sebelum disesuaikan. Push ke `wildan` hanya memicu pengujian.
 
 ## Dokumentasi
 

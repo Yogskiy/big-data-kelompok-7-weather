@@ -1,49 +1,44 @@
 # Pemrosesan cuaca dengan ETL dan ELT
 
-## Satu sumber bersama
+## Data yang sama, dua urutan kerja
 
-Dua belas CSV asli digabungkan tanpa mengubah nilai, dengan satu baris per kota dan jam. Impor pertama mengisi `source.weather_raw` dari CSV 2024–2025. Pembaruan berikutnya mengakses Open-Meteo satu kali per lokasi untuk setiap batch hingga 31 hari. Semua jam mengikuti WIB.
-
-Pembaruan otomatis mencari hari pertama yang belum lengkap, mengambil ulang sedikitnya tiga hari terakhir dalam rentang yang tersedia, dan berhenti pada H−2. Tanggal eksplisit boleh sampai kemarin WIB. Kunci utama `(city, time)` membuat koreksi jam yang sama memperbarui baris lama. Tabel sumber menyimpan nilai mentah terbaru untuk setiap jam. Riwayat revisi per baris tidak disimpan.
-
-ETL dan ELT membaca tabel yang sama. Pengambilan API tidak bergantung pada keberhasilan salah satu jalur.
-
-## ETL · Extract, Transform, Load
-
-1. **Extract** — Python menjalankan `SELECT` pada `source.weather_raw` dan membaca hasilnya ke DataFrame pandas.
-2. **Transform** — [pandas dan NumPy](../src/etl/transform.py) membersihkan nilai cuaca, menambahkan kategori, dan menghitung ringkasan per kota di memori.
-3. **Load** — Python menyimpan kedua hasil ke SQLite melalui `sqlite3` atau ke PostgreSQL melalui `psycopg2`.
+CSV historis memuat satu baris untuk setiap kota dan jam selama 2024–2025. Mulai 1 Januari 2026, [Open-Meteo](../src/ingestion/openmeteo.py) menyediakan pembaruan per jam untuk 12 lokasi yang sama. Setiap batch berisi maksimal 31 hari. Zona waktu yang digunakan adalah Asia/Jakarta (WIB).
 
 ## ELT · Extract, Load, Transform
 
-1. **Extract** — [Kueri SELECT](../src/elt/extract.py) memilih baris dari `source.weather_raw` untuk tanggal yang menunggu pemrosesan ELT.
-2. **Load** — [Perintah INSERT … SELECT](../src/elt/load.py) memuat baris tersebut ke `elt.weather_raw` tanpa mengubah nilai cuaca. Database menjalankan Extract dan Load dalam satu perintah SQL.
-3. **Transform** — SQLite atau PostgreSQL menjalankan [SQL pembersihan per jam](../src/elt/sql/weather_hourly.sql), kemudian [SQL ringkasan per kota](../src/elt/sql/city_summary.sql).
+1. **Extract**. [Modul Python](../src/elt/postgres.py) memeriksa riwayat yang sudah tersedia. Jika tabel mentah kosong, pandas membaca CSV. Jika riwayat belum lengkap, program berhenti agar penyebabnya bisa diperiksa. Opsi API menggunakan requests untuk mengambil satu respons per kota dalam setiap batch.
+2. **Load**. [Validasi](../src/common/validation.py) memeriksa kunci dan kelengkapan data. Python menyimpan nilai asli ke `cuaca_jabar_elt_raw` melalui psycopg2. Kunci `(city, time)` memungkinkan pembaruan jam yang sama tanpa duplikasi. Nilai probabilitas kosong tetap kosong.
+3. **Transform**. PostgreSQL menjalankan [SQL pembersihan](../src/elt/sql/weather_hourly.sql) untuk seluruh tabel mentah, menggabungkan tiga referensi, dan membandingkan hasil dengan data bersih menggunakan `EXCEPT`. Hanya baris baru atau berubah yang ditulis. [Ringkasan per kota](../src/elt/sql/city_summary.sql) dihitung saat view dibaca.
 
-## Tabel yang digunakan
+[Notebook Colab](../notebooks/ELT_Pipeline.ipynb) dan perintah `python main.py --postgres` memakai fungsi yang sama. Keduanya memeriksa isi referensi terhadap berkas di `config/`. Setiap proses penulisan data mentah diselesaikan sebelum Transform. Jika Transform gagal, hasil bersih sebelumnya tetap tersedia. Perbaiki masalah dan ulangi perintah tanpa `--sync` untuk menggunakan data mentah yang sudah disimpan.
 
-| Tabel PostgreSQL | Peran | Ukuran historis |
+## ETL · Extract, Transform, Load
+
+1. **Extract**. Python membaca CSV dan pembaruan API melalui penyimpanan lokal SQLite.
+2. **Transform**. [pandas dan NumPy](../src/etl/transform.py) membersihkan data di komputer dan memakai berkas referensi yang sama. ETL tidak membaca tabel mentah ELT di Supabase.
+3. **Load**. Dengan opsi `--postgres --pipeline etl`, psycopg2 mengirim hanya data bersih per jam ke `cuaca_jabar_etl_clean`.
+
+## Objek di skema public Supabase
+
+| Nama | Jenis | Isi |
 |---|---|---|
-| `source.weather_raw` | Sumber gabungan yang terus bertambah | 210.528 × 23 |
-| `etl.weather_hourly` | Hasil pembersihan pandas | 210.528 × 26 |
-| `etl.city_summary` | Hasil agregasi pandas | 12 × 10 |
-| `elt.weather_raw` | Data mentah setelah Load | 210.528 × 23 |
-| `elt.weather_hourly` | Data per jam setelah Transform dengan SQL | 210.528 × 26 |
-| `elt.city_summary` | Ringkasan per kota dari data per jam | 12 × 10 |
+| `cuaca_jabar_elt_raw` | Tabel | 23 kolom asli CSV dan API |
+| `cuaca_jabar_elt_clean` | Tabel | 26 kolom hasil SQL |
+| `cuaca_jabar_etl_clean` | Tabel | 26 kolom hasil pandas |
+| `ref_metadata_kota_jabar` | Tabel | Status administratif dan wilayah 12 lokasi |
+| `ref_wmo_weather_codes` | Tabel | 28 kode dan label cuaca |
+| `ref_precipitation_medians` | Tabel | 19 median tetap dari CSV 2024–2025 |
+| `cuaca_jabar_elt_city_summary` | View | Ringkasan hasil ELT per kota |
+| `cuaca_jabar_etl_city_summary` | View | Ringkasan hasil ETL per kota |
 
-Pada SQLite, pemisah skema menjadi garis bawah. Sebagai contoh, `elt.weather_hourly` menjadi `elt_weather_hourly`. Tabel `reference.cities` dan `reference.weather_codes` memasok metadata dan label untuk SQL. Pandas membaca CSV referensi yang sama.
+[Migrasi](../sql/001_transition.sql) mengganti nama tiga tabel data tanpa menyalin ulang observasi. Dua ringkasan lama tetap tersimpan di skema `weather_archive`. Kedua view menggunakan hak akses pemanggil. Tidak ada kebijakan akses publik baru. Kolom waktu mengikuti [kamus data](data_dictionary.md).
 
-### Contoh satu jam di Bogor
+## Contoh satu jam di Bogor
 
-Untuk Bogor pada 14 Oktober 2024 pukul 18.00 WIB, kedua jalur membaca `precipitation` sebesar 0 mm, `rain` sebesar 0 mm, dan `showers` sebesar 15,8 mm. Pada tahap Transform, penjumlahan `rain + showers` menghasilkan 15,8 mm dengan kategori hujan lebat.
+Pada 14 Oktober 2024 pukul 18.00 WIB di Bogor, nilai asli `precipitation` dan `rain` adalah 0 mm, sedangkan `showers` mencapai 15,8 mm. Kedua jalur menghasilkan 15,8 mm dan kategori hujan lebat. ETL menghitungnya di Python sebelum mengirim data ke Supabase. ELT menyimpan ketiga angka asli dan menghitung hasil di PostgreSQL.
 
-ETL menghitung nilai 15,8 mm sebelum Load. ELT memuat ketiga nilai asli terlebih dahulu, lalu menghitung 15,8 mm di database. Pada kedua jalur, jam ini termasuk dalam 117 jam dengan hujan di atas 10 mm di Bogor selama 2024–2025.
+## Pembaruan dan perbandingan lokal
 
-## Pemulihan setelah gangguan
+Opsi `--sync` mencari hari yang belum lengkap, mengambil ulang tiga hari terakhir yang tersedia untuk menerima koreksi, lalu berhenti pada H−2. Rentang eksplisit boleh sampai kemarin WIB. Notebook mengambil satu batch per eksekusi. CLI memproses seluruh rentang dalam beberapa batch. Saat kedua jalur dijalankan bersamaan, keduanya menerima respons API yang sama.
 
-1. Penyimpanan data mentah dan penambahan tanggal ke `source.pending` berlangsung dalam satu transaksi. Setiap tanggal memiliki entri terpisah untuk ETL dan ELT.
-2. Setiap jalur memproses tanggalnya dalam satu transaksi. Jika transaksi gagal, hasil sebelumnya tetap tersimpan dan antrean jalur itu tetap tersedia. Jalur lain tetap mendapat kesempatan berjalan.
-3. Jalankan kembali `python main.py` untuk memproses antrean yang tersisa tanpa mengunduh ulang. Jika pengunduhan API terputus, jalankan kembali `python main.py --sync` untuk melanjutkan pengisian.
-4. Saat kedua jalur dipilih, program membandingkan semua nilai keluaran setelah keduanya selesai. Perbedaan membuat perintah gagal. Setelah memperbaiki aturan yang bermasalah, jalankan `python main.py --rebuild`.
-
-Penulisan data per jam mencakup tanggal antrean serta baris dengan probabilitas mentah kosong karena median dapat berubah. ETL membaca seluruh riwayat ke memori untuk menghitung median dan ringkasan. ELT menghitung median dari seluruh data mentah dan merangkum seluruh data bersih di database.
+Tanpa `--postgres`, program menyimpan sumber dan antrean tanggal di SQLite untuk pengujian. Setiap jalur memproses tanggal dalam transaksi terpisah. Jika satu jalur gagal, tanggalnya tetap mengantre. Ulangi `python main.py` untuk melanjutkan dan membandingkan seluruh hasil kedua jalur. Saat membandingkan keluaran Supabase, pilih rentang waktu yang sama karena kedua jalur bisa diperbarui secara terpisah.

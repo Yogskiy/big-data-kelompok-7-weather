@@ -6,12 +6,24 @@ from pathlib import Path
 
 import pandas as pd
 
-from src.config import CITIES, CLEAN, CODES, LANES, META, OPTIONAL, RAW, SUMMARY
+from src.config import CITIES, CLEAN, CODES, LANES, MEDIANS, META, OPTIONAL, RAW, SUMMARY
 
 TEXT = {"city", "status_administratif", "region", "time", "weather_label",
         "rain_intensity_category", "vpd_stress_category"}
-INTEGERS = {"weather_code", "relative_humidity_2m", "cloud_cover",
+INTEGERS = {"is_raining", "weather_code", "relative_humidity_2m", "cloud_cover",
             "total_observasi", "jam_hujan_lebat"}
+
+
+POSTGRES_TABLES = {
+    "elt.weather_raw": "public.cuaca_jabar_elt_raw",
+    "elt.weather_hourly": "public.cuaca_jabar_elt_clean",
+    "etl.weather_hourly": "public.cuaca_jabar_etl_clean",
+    "elt.city_summary": "public.cuaca_jabar_elt_city_summary",
+    "etl.city_summary": "public.cuaca_jabar_etl_city_summary",
+    "reference.cities": "public.ref_metadata_kota_jabar",
+    "reference.weather_codes": "public.ref_wmo_weather_codes",
+    "reference.precipitation_medians": "public.ref_precipitation_medians",
+}
 
 
 def definition(column, nullable):
@@ -25,7 +37,11 @@ class Database:
         self.postgres = not isinstance(connection, sqlite3.Connection)
 
     def name(self, table):
-        return table if self.postgres else table.replace(".", "_")
+        return POSTGRES_TABLES[table] if self.postgres else table.replace(".", "_")
+
+    @property
+    def raw_table(self):
+        return "elt.weather_raw" if self.postgres else "source.weather_raw"
 
     def execute(self, sql, params=()):
         cursor = self.conn.cursor()
@@ -44,6 +60,7 @@ class Database:
         with self.conn:
             # Serialize ingestion and consumers so a new pending date cannot be lost.
             if self.postgres:
+                self.execute("SET LOCAL TIME ZONE 'Asia/Jakarta'")
                 self.execute("SELECT pg_advisory_xact_lock(20240101, 12)")
             else:
                 self.execute("BEGIN IMMEDIATE")
@@ -67,44 +84,79 @@ class Database:
             values = "(" + ", ".join("?" for _ in columns) + ")"
             self.conn.executemany(stmt.format(values=values), rows)
 
+    def is_empty(self):
+        with self.transaction():
+            return not self.scalar("""
+                SELECT EXISTS(SELECT FROM pg_catalog.pg_tables
+                              WHERE schemaname NOT IN ('pg_catalog', 'information_schema'))
+            """)
+
     def initialize(self):
         with self.transaction():
-            if self.postgres:
-                for schema in ("source", "etl", "elt", "reference"):
-                    self.execute(f"CREATE SCHEMA IF NOT EXISTS {schema}")
             tables = [
-                ("source.weather_raw", RAW, "city, time"),
                 ("elt.weather_raw", RAW, "city, time"),
                 ("reference.cities", META, "city"),
                 ("reference.weather_codes", list(CODES.columns), "weather_code"),
+                ("reference.precipitation_medians", list(MEDIANS.columns), "weather_code, is_raining"),
             ]
+            if not self.postgres:
+                tables.append(("source.weather_raw", RAW, "city, time"))
             for hourly, summary in LANES.values():
-                tables.extend([(hourly, CLEAN, "city, time"), (summary, SUMMARY, "city")])
+                tables.append((hourly, CLEAN, "city, time"))
+                if not self.postgres:
+                    tables.append((summary, SUMMARY, "city"))
             for table, columns, key in tables:
                 nullable = OPTIONAL if columns == RAW else set()
-                fields = ", ".join(definition(c, nullable) for c in columns)
-                self.execute(f"CREATE TABLE IF NOT EXISTS {self.name(table)} "
-                             f"({fields}, PRIMARY KEY ({key}))")
-            self.execute(f"""CREATE TABLE IF NOT EXISTS {self.name('source.pending')} (
-                lane TEXT NOT NULL, day TEXT NOT NULL, PRIMARY KEY (lane, day))""")
-            # A database created before the ELT table rename may already have a
-            # complete source and no queued dates. Include all stored API days too.
-            if not self.scalar(f"SELECT EXISTS(SELECT 1 FROM {self.name('elt.weather_raw')})"):
-                self.execute(f"""
-                    INSERT INTO {self.name('source.pending')} (lane, day)
-                    SELECT DISTINCT 'elt', substr(time, 1, 10)
-                    FROM {self.name('source.weather_raw')} WHERE TRUE
-                    ON CONFLICT (lane, day) DO NOTHING
-                """)
+                fields = ", ".join(
+                    "time TIMESTAMP NOT NULL"
+                    if self.postgres and table == "elt.weather_hourly" and c == "time"
+                    else definition(c, nullable) for c in columns
+                )
+                if table == "reference.precipitation_medians":
+                    fields += ", CHECK (is_raining IN (0, 1)), CHECK (median_probability BETWEEN 0 AND 100)"
+                create = "CREATE TABLE" if self.postgres else "CREATE TABLE IF NOT EXISTS"
+                self.execute(f"{create} {self.name(table)} ({fields}, PRIMARY KEY ({key}))")
+                if self.postgres:
+                    self.execute(f"ALTER TABLE {self.name(table)} ENABLE ROW LEVEL SECURITY")
+            if self.postgres:
+                from src.elt.transform import summary_sql
+                for lane, (_, summary) in LANES.items():
+                    self.execute(f"CREATE VIEW {self.name(summary)} WITH (security_invoker=true) "
+                                 f"AS {summary_sql(self, lane)}")
+            else:
+                self._prepare_queue()
             self.upsert("reference.cities", CITIES[META], ["city"])
             self.upsert("reference.weather_codes", CODES, ["weather_code"])
+            self.upsert("reference.precipitation_medians", MEDIANS, ["weather_code", "is_raining"])
+
+    def _prepare_queue(self):
+        self.execute(f"""CREATE TABLE IF NOT EXISTS {self.name('source.pending')} (
+                lane TEXT NOT NULL, day TEXT NOT NULL, PRIMARY KEY (lane, day))""")
+        # Reprocess old SQLite caches once when switching to fixed medians.
+        lanes = []
+        if not self.scalar("SELECT EXISTS(SELECT 1 FROM reference_precipitation_medians)"):
+            lanes = list(LANES)
+        elif not self.scalar("SELECT EXISTS(SELECT 1 FROM elt_weather_raw)"):
+            lanes = ["elt"]
+        for lane in lanes:
+            self.execute("""
+                INSERT INTO source_pending (lane, day)
+                SELECT DISTINCT ?, substr(time, 1, 10) FROM source_weather_raw WHERE TRUE
+                ON CONFLICT (lane, day) DO NOTHING
+            """, (lane,))
 
 
 @contextmanager
 def connect(path=None, *, dsn=None):
     if dsn:
         import psycopg2
-        conn = psycopg2.connect(dsn, connect_timeout=15)
+        try:
+            params = psycopg2.extensions.parse_dsn(dsn)
+            local = params.get("host") in {"localhost", "127.0.0.1", "::1"}
+            options = {} if local else {"sslmode": "require"}
+            conn = psycopg2.connect(dsn, connect_timeout=15, **options)
+        except psycopg2.Error:
+            raise ConnectionError("Check WEATHER_DATABASE_URL and database connectivity") from None
     else:
         if path is None:
             raise ValueError("Specify a SQLite file or PostgreSQL connection")
@@ -112,7 +164,8 @@ def connect(path=None, *, dsn=None):
         conn = sqlite3.connect(path, timeout=60)
     try:
         db = Database(conn)
-        db.initialize()
+        if not db.postgres:
+            db.initialize()
         yield db
     finally:
         conn.close()

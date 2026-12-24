@@ -2,16 +2,16 @@
 
 import numpy as np
 
-from src.config import CITIES, CLEAN, CODES, META, SUMMARY
+from src.config import CITIES, CLEAN, CODES, MEDIANS, META, SUMMARY
 
 
 def transform(raw):
     df = raw.drop(columns=["snow_depth", "snowfall"])
     df["precipitation"] = (df.rain + df.showers).round(2)
     df["dew_point_2m"] = np.minimum(df.dew_point_2m, df.temperature_2m)
-    probability = df.precipitation_probability
-    medians = probability.groupby([df.weather_code, df.precipitation > 0]).transform("median")
-    df["precipitation_probability"] = probability.fillna(medians)
+    df["is_raining"] = (df.precipitation > 0).astype(int)
+    df = df.merge(MEDIANS, on=["weather_code", "is_raining"], how="left", validate="many_to_one")
+    df["precipitation_probability"] = df.precipitation_probability.astype(float).fillna(df.median_probability)
     df = df.merge(CITIES[META], on="city", how="left", validate="many_to_one")
     df = df.merge(CODES, on="weather_code", how="left", validate="many_to_one")
     rain = df.precipitation

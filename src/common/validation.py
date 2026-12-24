@@ -3,7 +3,7 @@
 import numpy as np
 import pandas as pd
 
-from src.config import CITIES, CODES, LANES, OPTIONAL, RAW
+from src.config import CITIES, CLEAN, CODES, LANES, OPTIONAL, RAW
 
 
 def validate_batch(frame, start, end):
@@ -32,23 +32,25 @@ def validate_batch(frame, start, end):
 
 
 def validate_lane(db, lane):
-    source = db.name("source.weather_raw")
+    source = db.name(db.raw_table)
     hourly, summary = map(db.name, LANES[lane])
     total = db.scalar(f"SELECT COUNT(*) FROM {source}")
     if not total:
         raise ValueError("Empty weather source")
     targets = [hourly]
-    if lane == "elt":
+    if lane == "elt" and not db.postgres:
         targets.append(db.name("elt.weather_raw"))
+    hour = "time::timestamp" if db.postgres else "time"
     for target in targets:
         if db.scalar(f"SELECT COUNT(*) FROM {target}") != total or db.scalar(f"""
-            SELECT EXISTS(SELECT city, time FROM {source} EXCEPT SELECT city, time FROM {target})
+            SELECT EXISTS(SELECT city, {hour} FROM {source} EXCEPT SELECT city, time FROM {target})
         """):
             raise ValueError(f"Incomplete coverage in {target}")
+    nulls = " OR ".join(f"{col} IS NULL" for col in CLEAN)
     if db.scalar(f"""SELECT COUNT(*) FROM {hourly}
                      WHERE ABS(precipitation - (rain + showers)) > 0.0051
                      OR dew_point_2m > temperature_2m
-                     OR precipitation_probability NOT BETWEEN 0 AND 100"""):
+                     OR precipitation_probability NOT BETWEEN 0 AND 100 OR {nulls}"""):
         raise ValueError(f"Invalid cleaned data in {hourly}")
     if db.execute(f"SELECT COUNT(*), SUM(total_observasi) FROM {summary}").fetchone() != (
         len(CITIES), total
