@@ -35,10 +35,30 @@ flowchart LR
 [Buka notebook ELT di Colab](https://colab.research.google.com/github/Yogskiy/big-data-kelompok-7-weather/blob/wildan/notebooks/ELT_Pipeline.ipynb) · [Lihat kode notebook](notebooks/ELT_Pipeline.ipynb)
 
 1. Simpan URL PostgreSQL Supabase di Colab Secrets dengan nama `WEATHER_DATABASE_URL`. Izinkan akses hanya untuk notebook ini. Gunakan koneksi yang dapat membaca referensi dan menulis kedua tabel ELT.
-2. Jalankan semua sel. Notebook memuat modul proyek dari branch `wildan`, menampilkan cakupan data, lalu menjalankan SQL dan memeriksa hasil. Tabel mentah yang sudah lengkap tidak perlu diisi ulang dari CSV.
+2. Jalankan semua sel. Notebook memakai CPU, memuat modul proyek dari commit yang tercantum di sel pertama, menampilkan cakupan data, lalu menjalankan SQL dan memeriksa hasil. Tabel mentah yang sudah lengkap tidak perlu diisi ulang dari CSV.
 3. Biarkan `AMBIL_API = False` untuk mengolah data yang tersedia. Ubah menjadi `True` bila ingin mengambil hingga 31 hari dari Open-Meteo. Tahap Load menyimpan hasil API sebelum Transform.
 
 Notebook menulis ke database yang dipilih. Untuk latihan tanpa Supabase, gunakan SQLite lokal sesuai langkah di bawah.
+
+### Membaca keluaran tersimpan
+
+[Eksekusi Colab dengan Supabase](https://github.com/Yogskiy/big-data-kelompok-7-weather/blob/35d0e3bf89e4dbf3aa1c25ba9b37b36e18234ed3/notebooks/ELT_Pipeline.ipynb) mencakup 312.480 observasi sampai 20 Desember 2026. Keluaran notebook terbaru berasal dari **demonstrasi PostgreSQL lokal**, dengan periode yang sengaja dibatasi agar perubahan setelah Load dan Transform terlihat.
+
+| Tahap demonstrasi | Baris mentah | Baris bersih |
+|---|---:|---:|
+| Sebelum pembaruan, CSV 2024–2025 | 210.528 | 210.528 |
+| Setelah Load dari Open-Meteo, 1 Januari 2026 | 210.816 | 210.528 |
+| Setelah Transform dengan SQL | 210.816 | 210.816 |
+| Setelah batch yang sama diproses kembali | 210.816 | 210.816 |
+
+Untuk mengulang demonstrasi, siapkan PostgreSQL lokal kosong khusus latihan dan setel `WEATHER_DATABASE_URL` ke database tersebut pada `127.0.0.1`. Pasang dependensi proyek, lalu jalankan perintah PowerShell berikut. Buka notebook di Jupyter dan jalankan semua sel. Demo memanggil API untuk satu hari. Gunakan sesi baru tanpa `WEATHER_DEMO` untuk kembali ke mode biasa.
+
+```powershell
+python -m pip install jupyterlab ipykernel
+python main.py --postgres
+$env:WEATHER_DEMO = "1"
+python -m jupyter lab notebooks/ELT_Pipeline.ipynb
+```
 
 ## Sumber data
 
@@ -76,6 +96,8 @@ Masing-masing keluaran per jam memiliki 26 kolom. Setiap ringkasan memiliki 12 b
 | `python main.py --rebuild` | Memuat ulang CSV dan memproses ulang seluruh riwayat, termasuk data API yang tersimpan |
 | `python -m unittest discover -v` | Menguji data historis, pembaruan, pengulangan, kegagalan, dan kesamaan hasil secara lokal |
 
+Uji integrasi PostgreSQL bersifat opsional. Untuk menyertakannya dalam `python -m unittest discover -v`, setel `WEATHER_TEST_DATABASE_URL` ke database lokal kosong khusus pengujian. Tes ini membuat tabel, menguji pembaruan dan rollback, lalu meninggalkan data uji di database tersebut. Jangan gunakan database demonstrasi atau Supabase untuk tes ini.
+
 Jalankan `--rebuild` setelah mengubah aturan transformasi atau referensi. Untuk menguji dengan berkas SQLite terpisah, gunakan `--sqlite data/local/test.db`. Ekspor mencerminkan isi database yang dipilih saat perintah dijalankan.
 
 ## PostgreSQL dan otomatisasi
@@ -101,6 +123,6 @@ Pada server lokal dengan database kosong, CLI membuat tabel saat pertama dijalan
 - [Aturan pembersihan, perubahan pola presipitasi dan validasi](docs/data_quality.md)
 - [Data untuk prediksi hujan dan risiko kebocoran target](docs/rain_prediction.md) · [Contoh SQL satu jam ke depan](sql/examples/rain_next_hour.sql)
 
-Data berasal dari [Open-Meteo Historical Forecast API](https://open-meteo.com/en/docs/historical-forecast-api) dengan atribusi [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Data merupakan keluaran model cuaca. Proyek ini belum memvalidasi hasil terhadap kejadian banjir atau hasil panen.
+Data berasal dari [Open-Meteo Historical Forecast API](https://open-meteo.com/en/docs/historical-forecast-api) dengan atribusi [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Data merupakan keluaran model cuaca. Label hujan dari model belum divalidasi terhadap pengamatan stasiun.
 
 **Kelompok 7** · Hilarius Yoga Baskoro dan Wildan Janitra Ramadhan
