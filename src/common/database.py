@@ -159,6 +159,9 @@ class Database:
 def connect(path=None, *, dsn=None):
     if dsn:
         import psycopg2
+        # The existing Actions secret may use SQLAlchemy's psycopg2 URL scheme.
+        if dsn.startswith("postgresql+psycopg2://"):
+            dsn = "postgresql://" + dsn.removeprefix("postgresql+psycopg2://")
         try:
             params = psycopg2.extensions.parse_dsn(dsn)
             local = params.get("host") in {"localhost", "127.0.0.1", "::1"}

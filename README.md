@@ -132,7 +132,19 @@ Setel `WEATHER_DATABASE_URL` di lingkungan proses sesuai [.env.example](.env.exa
 
 Pada server lokal dengan database kosong, CLI membuat tabel saat pertama dijalankan. Proyek Supabase yang sudah dimigrasikan tidak memerlukan `--init`. [Migrasi satu kali](sql/migrations/001_transition.sql) hanya untuk skema lama yang sudah diaudit.
 
-[Pengujian GitHub Actions](.github/workflows/tests.yml) menggunakan SQLite dan PostgreSQL sementara. Sinkronisasi harian dijeda selama penyesuaian skema. Workflow lama di `main` masih memakai nama tabel sebelumnya. Jangan jalankan secara manual atau aktifkan kembali sebelum disesuaikan. Push ke `wildan` hanya memicu pengujian.
+### Sinkronisasi harian di GitHub Actions
+
+[Workflow sinkronisasi](.github/workflows/sinkronisasi-cuaca.yml) dijadwalkan pada **07.17 WIB** dari `main` jika variabel repositori `WEATHER_SYNC_ENABLED` bernilai `true`. Waktu mulai aktual bergantung pada antrean GitHub. Workflow memakai secret repositori `SUPABASE_DB_URL` sebagai `WEATHER_DATABASE_URL` selama langkah pemrosesan.
+
+1. Program menentukan satu batas tanggal H−2 WIB untuk kedua jalur. Perintah `python main.py --postgres --pipeline both --sync` melengkapi tanggal yang hilang dan mengambil ulang tiga hari terakhir untuk koreksi. Kedua jalur berbagi respons Open-Meteo pada tanggal yang sama.
+2. ETL membersihkan data di runner Python dan menulis ke `cuaca_jabar_etl_clean`. ELT menyimpan data mentah di `cuaca_jabar_elt_raw` lalu menjalankan SQL untuk memperbarui `cuaca_jabar_elt_clean`.
+3. Pemeriksaan `python compare.py --read-only --require-through YYYY-MM-DD` menggunakan tanggal batas yang sama. Ketiga tabel harus memiliki jumlah baris dan tanggal terakhir yang sama, minimal mencapai batas tersebut. Kedua tabel bersih dan kedua ringkasan kota harus cocok. Lihat jumlah baris, tanggal terakhir, dan status di ringkasan eksekusi.
+
+Untuk memeriksa Supabase tanpa menulis data, buka [Actions → Sync West Java weather](https://github.com/Yogskiy/big-data-kelompok-7-weather/actions/workflows/sinkronisasi-cuaca.yml), pilih **Run workflow** pada `main` dan biarkan `sync_now` tidak dicentang. Mode ini setara dengan `python compare.py --read-only --sync-status`. Nilai `match` membandingkan periode bersama, sedangkan `synchronized` juga memeriksa cakupan ketiga tabel.
+
+Centang `sync_now` untuk memperbarui kedua jalur secara manual. Biarkan kedua tanggal kosong untuk melanjutkan dari data terakhir. Jika ada perbedaan di luar tiga hari terakhir, isi `from_date` dan `through` untuk mengambil ulang rentang API tersebut pada kedua jalur. Jika proses terputus, batch yang selesai tetap tersimpan. Periksa log dan ulangi setelah penyebabnya teratasi.
+
+Setel `WEATHER_SYNC_ENABLED` ke `false` untuk menjeda jadwal. Eksekusi manual tetap tersedia di `main` dan `wildan`. Push dan pull request menjalankan [pengujian terpisah](.github/workflows/tests.yml) dengan SQLite dan PostgreSQL sementara tanpa akses Supabase.
 
 ## Dokumentasi
 

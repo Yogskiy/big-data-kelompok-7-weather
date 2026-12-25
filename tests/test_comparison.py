@@ -2,13 +2,16 @@
 
 import os
 import unittest
+from contextlib import redirect_stdout
 from datetime import timedelta
+from io import StringIO
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
 import pandas as pd
 
+from compare import main
 from src.benchmark import END, _replay, _snapshot, local_dsn
 from src.common.database import connect
 from src.comparison import compare
@@ -17,6 +20,17 @@ from tests.helpers import sample
 
 
 class ComparisonTests(unittest.TestCase):
+    def test_sync_requires_both_equal_coverage_and_fresh_data(self):
+        for aligned, day, expected in ((True, END, 0), (True, END - timedelta(days=1), 1),
+                                       (False, END, 1)):
+            report = {"match": True, "through": day, "synchronized": aligned}
+            with (patch.dict(os.environ, WEATHER_DATABASE_URL="unused"),
+                  patch("sys.argv", ["compare.py", "--read-only", "--require-through", str(END)]),
+                  patch("compare.connect"), patch("compare.compare", return_value=report) as check,
+                  redirect_stdout(StringIO())):
+                self.assertEqual(main(), expected)
+                self.assertTrue(check.call_args.kwargs["sync_status"])
+
     def test_snapshot_is_validated_and_reused_without_network(self):
         raw = pd.concat([sample(END - timedelta(days=i)) for i in range(31)], ignore_index=True)
         with TemporaryDirectory() as tmp, patch("src.benchmark.fetch_batch", return_value=raw) as fetch:

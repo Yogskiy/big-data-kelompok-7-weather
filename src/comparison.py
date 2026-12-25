@@ -39,7 +39,7 @@ def _summary(db, lane, full):
             f"SELECT * FROM ({summary_sql(db, lane, scoped=True)}) summary")
 
 
-def compare(db, through=None):
+def compare(db, through=None, *, sync_status=False):
     """Use a fresh PostgreSQL connection and one consistent, read-only snapshot."""
     if not db.postgres:
         raise ValueError("Use PostgreSQL. SQLite already compares outputs in main.py.")
@@ -75,6 +75,10 @@ def compare(db, through=None):
         full = all(item["last"] == end for item in coverage.values())
         cities = _differences(db, _summary(db, "etl", full), _summary(db, "elt", full),
                               SUMMARY, ["city"], () if full else bounds * 2)
+        if sync_status:
+            raw_count, raw_end = db.execute(f"""
+                SELECT COUNT(*), MAX(time::date) FROM {db.name('elt.weather_raw')}
+            """).fetchone()
 
     def match(result, size):
         return (result["etl"] == result["elt"] == size
@@ -82,5 +86,10 @@ def compare(db, through=None):
 
     ok = (match(hours, expected) and match(cities, len(CITIES))
           and not any(item["invalid_keys"] for item in coverage.values()))
-    return {"through": end, "expected": expected, "coverage": coverage, "hourly": hours,
-            "cities": cities, "summary_source": "views" if full else "window", "match": ok}
+    report = {"through": end, "expected": expected, "coverage": coverage, "hourly": hours,
+              "cities": cities, "summary_source": "views" if full else "window", "match": ok}
+    if sync_status:
+        report["raw"] = {"total": raw_count, "last": raw_end}
+        report["synchronized"] = (ok and full and raw_end == end and raw_count == expected
+                                  and all(item["total"] == expected for item in coverage.values()))
+    return report

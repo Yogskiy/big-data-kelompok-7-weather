@@ -42,15 +42,23 @@ class PostgresTests(unittest.TestCase):
         # Keep the tiny comparison fixtures independent of the historical tests.
         tables = {f"{lane}.{kind}": f"temp_{lane}_{kind}"
                   for lane in ("etl", "elt") for kind in ("weather_hourly", "city_summary")}
+        tables["elt.weather_raw"] = "temp_elt_weather_raw"
         second = FIRST + timedelta(days=1)
         with connect(dsn=self.dsn) as db, patch.dict(POSTGRES_TABLES, tables):
             with db.transaction():
+                db.execute("""CREATE TEMP TABLE temp_elt_weather_raw
+                              (LIKE public.cuaca_jabar_elt_raw INCLUDING INDEXES)""")
+                db.upsert("elt.weather_raw", sample(FIRST))
                 for lane in ("etl", "elt"):
                     db.execute(f"""CREATE TEMP TABLE temp_{lane}_weather_hourly
                                    (LIKE public.cuaca_jabar_{lane}_clean INCLUDING INDEXES)""")
                     db.upsert(f"{lane}.weather_hourly", transform(sample(FIRST)))
                     db.execute(f"CREATE TEMP TABLE temp_{lane}_city_summary AS {summary_sql(db, lane)}")
             self.assertTrue(compare(db)["match"])
+            self.assertTrue(compare(db, sync_status=True)["synchronized"])
+            with db.transaction():
+                db.upsert("elt.weather_raw", sample(second))
+            self.assertFalse(compare(db, sync_status=True)["synchronized"])
             with db.transaction():
                 db.execute("UPDATE temp_etl_city_summary SET jam_hujan_lebat=42 WHERE city='Bogor'")
             report = compare(db)
@@ -58,8 +66,9 @@ class PostgresTests(unittest.TestCase):
             self.assertEqual(report["cities"]["by_column"], {"jam_hujan_lebat": 1})
             with db.transaction():
                 db.upsert("elt.weather_hourly", transform(sample(second)))
-            report = compare(db)
+            report = compare(db, sync_status=True)
             self.assertTrue(report["match"])
+            self.assertFalse(report["synchronized"])
             self.assertEqual((report["through"], report["expected"]), (FIRST, 288))
             self.assertEqual(report["coverage"]["elt"]["total"], 576)
             self.assertEqual(report["summary_source"], "window")
