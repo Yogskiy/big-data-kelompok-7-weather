@@ -6,13 +6,15 @@ from datetime import timedelta
 from unittest.mock import patch
 
 from main import sync_postgres
-from src.common.database import connect
+from src.common.database import POSTGRES_TABLES, connect
 from src.common.report import coverage as table_coverage
-from src.config import ROOT
+from src.comparison import compare
+from src.config import FIRST, ROOT
 from src.elt.extract import extract_history
 from src.elt.load import load_update
 from src.elt.pipeline import publish, run
 from src.elt.report import counts, coverage, examples, quality, results
+from src.elt.transform import summary_sql
 from src.etl import pipeline as etl
 from src.etl.extract import extract_update
 from src.etl.load import load_batch
@@ -35,6 +37,45 @@ class PostgresTests(unittest.TestCase):
             if not db.is_empty():
                 raise ValueError("Use a fresh disposable database")
             db.initialize()
+
+    def test_comparison_checks_shared_dates_keys_values_and_summaries(self):
+        # Keep the tiny comparison fixtures independent of the historical tests.
+        tables = {f"{lane}.{kind}": f"temp_{lane}_{kind}"
+                  for lane in ("etl", "elt") for kind in ("weather_hourly", "city_summary")}
+        second = FIRST + timedelta(days=1)
+        with connect(dsn=self.dsn) as db, patch.dict(POSTGRES_TABLES, tables):
+            with db.transaction():
+                for lane in ("etl", "elt"):
+                    db.execute(f"""CREATE TEMP TABLE temp_{lane}_weather_hourly
+                                   (LIKE public.cuaca_jabar_{lane}_clean INCLUDING INDEXES)""")
+                    db.upsert(f"{lane}.weather_hourly", transform(sample(FIRST)))
+                    db.execute(f"CREATE TEMP TABLE temp_{lane}_city_summary AS {summary_sql(db, lane)}")
+            self.assertTrue(compare(db)["match"])
+            with db.transaction():
+                db.execute("UPDATE temp_etl_city_summary SET jam_hujan_lebat=42 WHERE city='Bogor'")
+            report = compare(db)
+            self.assertFalse(report["match"])
+            self.assertEqual(report["cities"]["by_column"], {"jam_hujan_lebat": 1})
+            with db.transaction():
+                db.upsert("elt.weather_hourly", transform(sample(second)))
+            report = compare(db)
+            self.assertTrue(report["match"])
+            self.assertEqual((report["through"], report["expected"]), (FIRST, 288))
+            self.assertEqual(report["coverage"]["elt"]["total"], 576)
+            self.assertEqual(report["summary_source"], "window")
+            with self.assertRaisesRegex(ValueError, "common end"):
+                compare(db, second)
+            with db.transaction():
+                db.execute("UPDATE temp_etl_weather_hourly SET weather_label='test' WHERE city='Bogor'")
+            self.assertEqual(compare(db)["hourly"]["by_column"], {"weather_label": 24})
+            with db.transaction():
+                db.execute("DELETE FROM temp_etl_weather_hourly WHERE city='Bogor'")
+            self.assertEqual(compare(db)["hourly"]["only_elt"], 24)
+            with db.transaction():
+                db.execute("DELETE FROM temp_elt_weather_hourly WHERE city='Bogor' AND time::date=?", (FIRST,))
+            report = compare(db)
+            self.assertEqual(report["hourly"]["only_elt"], 0)
+            self.assertFalse(report["match"])
 
     def test_elt_history_update_replay_and_rollback(self):
         with connect(dsn=self.dsn) as db:

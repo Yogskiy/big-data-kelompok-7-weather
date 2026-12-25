@@ -19,9 +19,10 @@ def hourly_sql(db):
     )
 
 
-def summary_sql(db, lane):
+def summary_sql(db, lane, *, scoped=False):
+    """A comparison may supply a date-filtered CTE named scoped_hours."""
     return (SQL / "city_summary.sql").read_text(encoding="utf-8").format(
-        hourly=db.name(f"{lane}.weather_hourly")
+        hourly="scoped_hours" if scoped else db.name(f"{lane}.weather_hourly")
     )
 
 
