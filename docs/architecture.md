@@ -16,9 +16,11 @@ CSV historis memuat satu baris untuk setiap kota dan jam selama 2024–2025. Mul
 
 ## ETL · Extract, Transform, Load
 
-1. **Extract**. Python membaca CSV dan pembaruan API melalui penyimpanan lokal SQLite.
-2. **Transform**. [pandas dan NumPy](../src/etl/transform.py) membersihkan data di komputer dan memakai berkas referensi yang sama. ETL tidak membaca tabel mentah ELT di Supabase.
-3. **Load**. Dengan opsi `--postgres --pipeline etl`, psycopg2 mengirim hanya data bersih per jam ke `cuaca_jabar_etl_clean`.
+1. **Extract**. [Python](../src/etl/extract.py) membaca jumlah jam per tanggal dari `cuaca_jabar_etl_clean`. Jika ada tanggal historis yang belum lengkap, program membaca dan memvalidasi CSV asli, lalu memilih tanggal tersebut. Untuk pembaruan sejak 1 Januari 2026, requests mengambil data langsung dari Open-Meteo. ETL bisa berjalan meskipun tabel mentah ELT kosong.
+2. **Transform**. [pandas dan NumPy](../src/etl/transform.py) membersihkan batch di komputer atau runtime Colab menggunakan referensi di `config/`. [Laporan](../src/etl/report.py) memperlihatkan perubahan pada pasangan kota dan jam yang sama sebelum data dikirim.
+3. **Load**. [psycopg2](../src/etl/load.py) mengirim hanya 26 kolom bersih ke `cuaca_jabar_etl_clean`. PostgreSQL menambahkan pasangan baru dan hanya memperbarui pasangan lama bila nilainya berbeda. Validasi memeriksa cakupan hingga akhir batch, nilai hasil pembersihan dan jumlah observasi dalam view. Kegagalan membatalkan transaksi batch tersebut.
+
+[Notebook ETL](../notebooks/ETL_Pipeline.ipynb) dan `python main.py --postgres --pipeline etl --sync` menggunakan tabel tujuan yang sama untuk menentukan tanggal berikutnya. Keduanya dapat dilanjutkan dari komputer atau runtime baru tanpa berkas SQLite. Misalnya, untuk memperbaiki satu jam yang hilang pada 29 Februari 2024, Python memproses kembali 288 baris tanggal itu saja. Bila nilai lain tetap, tahap Load menambah satu baris dan melewati 287 baris identik.
 
 ## Objek di skema public Supabase
 
@@ -41,6 +43,8 @@ Pada 14 Oktober 2024 pukul 18.00 WIB di Bogor, nilai asli `precipitation` dan `r
 
 ## Pembaruan dan perbandingan lokal
 
-Opsi `--sync` mencari hari yang belum lengkap, mengambil ulang tiga hari terakhir yang tersedia untuk menerima koreksi, lalu berhenti pada H−2. Rentang eksplisit boleh sampai kemarin WIB. Notebook mengambil satu batch per eksekusi. CLI memproses seluruh rentang dalam beberapa batch. Saat kedua jalur dijalankan bersamaan, keduanya menerima respons API yang sama.
+[Penjadwalan batch](../src/ingestion/incremental.py) memeriksa 288 kunci kota dan jam per hari. Dengan `--sync`, tanggal yang dipilih adalah gabungan hari yang belum lengkap dan tiga hari terakhir hingga batas pembaruan. Batas bawaan adalah H−2 WIB. Tanggal lengkap di antara dua celah dilewati. Gunakan `--from-date` bersama `--through` untuk meminta rentang tertentu hingga kemarin WIB. Pastikan data sebelum tanggal awal sudah lengkap.
 
-Tanpa `--postgres`, program menyimpan sumber dan antrean tanggal di SQLite untuk pengujian. Setiap jalur memproses tanggal dalam transaksi terpisah. Jika satu jalur gagal, tanggalnya tetap mengantre. Ulangi `python main.py` untuk melanjutkan dan membandingkan seluruh hasil kedua jalur. Saat membandingkan keluaran Supabase, pilih rentang waktu yang sama karena kedua jalur bisa diperbarui secara terpisah.
+Notebook mengambil satu batch per eksekusi. CLI memproses seluruh rentang dalam beberapa batch. Pada `--postgres --pipeline both --sync`, program memeriksa tabel mentah ELT dan tabel bersih ETL secara terpisah. Untuk tanggal yang dibutuhkan kedua jalur, [program](../main.py) membagikan satu respons API yang sama. Setiap jalur menyimpan batch dalam transaksinya sendiri. Jika koneksi terputus, ulangi perintah untuk melanjutkan dari cakupan yang tersimpan.
+
+Tanpa `--postgres`, program menyimpan sumber dan antrean tanggal di SQLite untuk pengujian. Setiap jalur memproses tanggal dalam transaksi terpisah. ETL membersihkan hanya tanggal dalam antrean lalu menghitung ringkasan dari seluruh hasil bersih. Jika satu jalur gagal, tanggalnya tetap mengantre. Ulangi `python main.py` untuk melanjutkan dan membandingkan seluruh hasil kedua jalur. Saat membandingkan keluaran Supabase, pilih rentang waktu yang sama karena kedua jalur bisa diperbarui secara terpisah.

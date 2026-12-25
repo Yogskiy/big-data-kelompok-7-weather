@@ -30,39 +30,43 @@ flowchart LR
 
 **ETL (Extract, Transform, Load)** memakai CSV dan API yang sama. Python membersihkan data secara lokal dengan pandas dan NumPy sebelum mengirim hasil ke `cuaca_jabar_etl_clean`.
 
-## ELT di Google Colab
+## Google Colab
 
-[Buka notebook ELT di Colab](https://colab.research.google.com/github/Yogskiy/big-data-kelompok-7-weather/blob/wildan/notebooks/ELT_Pipeline.ipynb) · [Lihat kode notebook](notebooks/ELT_Pipeline.ipynb)
+| Notebook | Alur | Hasil |
+|---|---|---|
+| [Buka ETL di Colab](https://colab.research.google.com/github/Yogskiy/big-data-kelompok-7-weather/blob/wildan/notebooks/ETL_Pipeline.ipynb) · [Lihat notebook](notebooks/ETL_Pipeline.ipynb) | CSV dan API → pandas dan NumPy → PostgreSQL | `cuaca_jabar_etl_clean` |
+| [Buka ELT di Colab](https://colab.research.google.com/github/Yogskiy/big-data-kelompok-7-weather/blob/wildan/notebooks/ELT_Pipeline.ipynb) · [Lihat notebook](notebooks/ELT_Pipeline.ipynb) | CSV dan API → PostgreSQL → SQL | `cuaca_jabar_elt_raw` dan `cuaca_jabar_elt_clean` |
 
-1. Simpan URL PostgreSQL Supabase di Colab Secrets dengan nama `WEATHER_DATABASE_URL`. Izinkan akses hanya untuk notebook ini. Gunakan koneksi yang dapat membaca referensi dan menulis kedua tabel ELT.
-2. Jalankan semua sel. Notebook memakai CPU, memuat modul proyek dari commit yang tercantum di sel pertama, menampilkan cakupan data, lalu menjalankan SQL dan memeriksa hasil. Tabel mentah yang sudah lengkap tidak perlu diisi ulang dari CSV.
-3. Biarkan `AMBIL_API = False` untuk mengolah data yang tersedia. Ubah menjadi `True` bila ingin mengambil hingga 31 hari dari Open-Meteo. Tahap Load menyimpan hasil API sebelum Transform.
+1. Gunakan runtime CPU baru untuk tiap notebook. Simpan URL PostgreSQL di Colab Secrets sebagai `WEATHER_DATABASE_URL`. Izinkan akses untuk notebook yang dipilih. Keduanya memakai skema proyek yang sudah tersedia dan memuat modul Python dari commit di sel pertama.
+2. Jalankan semua sel. **Notebook dapat menulis ke database pilihan**. ETL hanya membutuhkan akses baca dan tulis ke tabel bersih ETL serta akses baca ke view ringkasannya. ELT perlu membaca tabel referensi, mengakses kedua tabel ELT dan membaca view ringkasan ELT.
+3. Secara bawaan, `AMBIL_API = False`. ETL mengisi hari historis yang belum lengkap. Jika riwayat lengkap, notebook memperagakan Transform pada sampel CSV tanpa mengirim data. ELT memeriksa hasil SQL terhadap seluruh data mentah yang sudah dimuat.
+4. Aktifkan `AMBIL_API` untuk mengambil **satu batch hingga 31 hari** per eksekusi. Tiap jalur memeriksa cakupannya sendiri. Bila tabel ETL baru berisi 2024–2025, batch pertama dimulai pada 1 Januari 2026 meskipun tabel ELT sudah lebih baru. Ulangi dari Extract atau gunakan CLI untuk mengejar seluruh periode.
 
-Notebook menulis ke database yang dipilih. Untuk latihan tanpa Supabase, gunakan SQLite lokal sesuai langkah di bawah.
+### Membaca hasil notebook
 
-### Membaca keluaran tersimpan
+[Eksekusi ELT di Colab](https://github.com/Yogskiy/big-data-kelompok-7-weather/blob/a1253539667b2cfd5e01f1b39a939001d6345df5/notebooks/ELT_Pipeline.ipynb) mencakup 312.480 observasi hingga 20 Desember 2026. API dilewati. Jumlah data mentah dan bersih tetap sama karena hasil SQL sudah sesuai. Ada 34.128 probabilitas kosong pada sumber dan nol setelah Transform.
 
-[Eksekusi Colab dengan Supabase](https://github.com/Yogskiy/big-data-kelompok-7-weather/blob/35d0e3bf89e4dbf3aa1c25ba9b37b36e18234ed3/notebooks/ELT_Pipeline.ipynb) mencakup 312.480 observasi sampai 20 Desember 2026. Keluaran notebook terbaru berasal dari **demonstrasi PostgreSQL lokal**, dengan periode yang sengaja dibatasi agar perubahan setelah Load dan Transform terlihat.
+[Demonstrasi ETL lokal](notebooks/ETL_Pipeline.ipynb) dan [demonstrasi ELT lokal](https://github.com/Yogskiy/big-data-kelompok-7-weather/blob/f432937cb4bd84eb3385fb03ef2ae412cf481c75/notebooks/ELT_Pipeline.ipynb) menunjukkan perubahan setelah satu hari API. Bandingkan jumlah baris kedua jalur pada rentang waktu yang sama.
 
-| Tahap demonstrasi | Baris mentah | Baris bersih |
-|---|---:|---:|
-| Sebelum pembaruan, CSV 2024–2025 | 210.528 | 210.528 |
-| Setelah Load dari Open-Meteo, 1 Januari 2026 | 210.816 | 210.528 |
-| Setelah Transform dengan SQL | 210.816 | 210.816 |
-| Setelah batch yang sama diproses kembali | 210.816 | 210.816 |
+| Tahap demonstrasi | ETL bersih | ELT mentah | ELT bersih |
+|---|---:|---:|---:|
+| Setelah CSV 2024–2025 diproses | 210.528 | 210.528 | 210.528 |
+| Setelah tahap Load masing-masing jalur untuk 1 Januari 2026 | 210.816 | 210.816 | 210.528 |
+| Setelah ELT selesai menjalankan Transform | 210.816 | 210.816 | 210.816 |
+| Setelah batch API yang sama diproses kembali | 210.816 | 210.816 | 210.816 |
 
-Untuk mengulang demonstrasi, siapkan PostgreSQL lokal kosong khusus latihan dan setel `WEATHER_DATABASE_URL` ke database tersebut pada `127.0.0.1`. Pasang dependensi proyek, lalu jalankan perintah PowerShell berikut. Buka notebook di Jupyter dan jalankan semua sel. Demo memanggil API untuk satu hari. Gunakan sesi baru tanpa `WEATHER_DEMO` untuk kembali ke mode biasa.
+Untuk mengulang demonstrasi, pasang dependensi proyek, lalu setel `WEATHER_DATABASE_URL` ke PostgreSQL lokal kosong khusus latihan di `127.0.0.1`. Perintah `python main.py --postgres` mengisi riwayat ELT dan membiarkan tabel ETL kosong. Jalankan semua sel di setiap notebook pada kernel terpisah. Demo memanggil API untuk satu hari. Gunakan sesi baru tanpa `WEATHER_DEMO` untuk kembali ke mode biasa.
 
 ```powershell
 python -m pip install jupyterlab ipykernel
 python main.py --postgres
 $env:WEATHER_DEMO = "1"
-python -m jupyter lab notebooks/ELT_Pipeline.ipynb
+python -m jupyter lab notebooks/ETL_Pipeline.ipynb notebooks/ELT_Pipeline.ipynb
 ```
 
 ## Sumber data
 
-[CSV historis](data/raw/weather_jabar_historical.csv) memuat **210.528 baris** dari 1 Januari 2024 sampai 31 Desember 2025 WIB. Setiap lokasi memiliki 17.544 jam. Pembaruan API menambahkan hingga 288 pasangan `(city, time)` setiap hari ke data mentah ELT. CSV historis tetap sama agar hasil awal bisa direproduksi.
+[CSV historis](data/raw/weather_jabar_historical.csv) memuat **210.528 baris** dari 1 Januari 2024 sampai 31 Desember 2025 WIB. Setiap lokasi memiliki 17.544 jam. Pembaruan API menambahkan hingga 288 pasangan `(city, time)` per hari untuk setiap jalur. CSV historis tetap sama agar hasil awal bisa direproduksi.
 
 ## Menjalankan kedua jalur secara lokal
 
@@ -108,8 +112,10 @@ Setel `WEATHER_DATABASE_URL` di lingkungan proses sesuai [.env.example](.env.exa
 |---|---|
 | `python main.py --postgres` | Hanya ELT. Periksa referensi, isi riwayat bila tabel kosong, lalu jalankan Transform |
 | `python main.py --postgres --sync` | ELT dengan pembaruan dari API, termasuk pengambilan ulang tiga hari terakhir dalam rentang |
-| `python main.py --postgres --pipeline etl` | Kirim data bersih dari pemrosesan lokal ke tabel ETL |
-| `python main.py --postgres --pipeline both --sync` | Ambil satu batch yang sama untuk kedua jalur dan tulis kedua hasil |
+| `python main.py --postgres --pipeline etl` | Periksa tabel bersih ETL dan isi hari historis yang belum lengkap dari CSV |
+| `python main.py --postgres --pipeline etl --sync` | Lengkapi riwayat ETL dan proses seluruh batch API yang diperlukan hingga H−2 WIB |
+| `python main.py --postgres --pipeline etl --sync --from-date 2026-01-01 --through 2026-01-01` | Ambil ulang satu hari ETL dan simpan hanya perubahan |
+| `python main.py --postgres --pipeline both --sync` | Gabungkan tanggal yang diperlukan kedua jalur, lalu bagi respons API sesuai kebutuhan masing-masing |
 | `python main.py --postgres --init` | Buat tabel, referensi, dan view pada database baru, lalu jalankan ELT |
 
 Pada server lokal dengan database kosong, CLI membuat tabel saat pertama dijalankan. Proyek Supabase yang sudah dimigrasikan tidak memerlukan `--init`. [Migrasi satu kali](sql/migrations/001_transition.sql) hanya untuk skema lama yang sudah diaudit.

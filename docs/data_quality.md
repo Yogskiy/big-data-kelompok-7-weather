@@ -4,7 +4,7 @@
 
 Setiap batch harus berisi tepat satu baris untuk setiap pasangan lokasi dan jam yang diharapkan. Program memeriksa zona waktu respons API, kelengkapan kolom wajib, kode WMO, persentase, dan nilai hujan negatif. Kolom mentah yang boleh kosong adalah `precipitation`, `precipitation_probability`, `snowfall`, dan `snow_depth`.
 
-Setelah Load, sebelum menyimpan hasil akhir, program memeriksa kembali tabel mentah. Setiap kota harus memiliki semua jam dari 00.00 hari pertama hingga 23.00 hari terakhir dalam WIB. Kunci unik, format jam, jumlah dan batas waktu setiap kota diperiksa bersama. Pemeriksaan ini mendeteksi jam hilang, termasuk ketika tabel mentah dan bersih sama-sama berisi waktu 00.30 sebagai pengganti 00.00. Tanggal terakhir mengikuti rentang yang tersimpan. Status lengkap tidak menjamin data sudah diperbarui hingga H−2.
+ELT memeriksa tabel mentah sebelum menyelesaikan Transform. ETL memeriksa kunci hasil Transform sebelum Load dan memvalidasi tabel bersih di dalam transaksi Load. Setiap kota harus memiliki semua jam dari 00.00 hari pertama hingga 23.00 hari terakhir dalam WIB. Kunci unik, format jam, jumlah dan batas waktu setiap kota diperiksa bersama. Pemeriksaan ini mendeteksi jam hilang, termasuk ketika tabel mentah dan bersih sama-sama berisi waktu 00.30 sebagai pengganti 00.00. Tanggal terakhir mengikuti rentang yang tersimpan. Status lengkap tidak menjamin data sudah diperbarui hingga H−2.
 
 ## Aturan bersama ETL dan ELT
 
