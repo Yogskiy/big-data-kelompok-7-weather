@@ -42,11 +42,23 @@ flowchart LR
 3. Secara bawaan, `AMBIL_API = False`. ETL mengisi hari historis yang belum lengkap. Jika riwayat lengkap, notebook memperagakan Transform pada sampel CSV tanpa mengirim data. ELT memeriksa hasil SQL terhadap seluruh data mentah yang sudah dimuat.
 4. Aktifkan `AMBIL_API` untuk mengambil **satu batch hingga 31 hari** per eksekusi. Tiap jalur memeriksa cakupannya sendiri. Bila tabel ETL baru berisi 2024–2025, batch pertama dimulai pada 1 Januari 2026 meskipun tabel ELT sudah lebih baru. Ulangi dari Extract atau gunakan CLI untuk mengejar seluruh periode.
 
+### Membandingkan ETL dan ELT
+
+[Buka notebook perbandingan di Colab](https://colab.research.google.com/github/Yogskiy/big-data-kelompok-7-weather/blob/wildan/notebooks/Perbandingan_ETL_ELT.ipynb) · [Lihat notebook](notebooks/Perbandingan_ETL_ELT.ipynb) · [Laporan dan metode](docs/comparison.md)
+
+Notebook perbandingan dan `python compare.py --read-only` hanya membaca kedua hasil pada periode yang sama. Jika satu jalur lebih baru, program membatasi perbandingan hingga tanggal terakhir yang tersedia di kedua tabel dan menghitung ulang ringkasan untuk periode tersebut. Tidak ada perubahan data atau panggilan API.
+
+Pada dua pengujian PostgreSQL lokal, seluruh **219.456 observasi dan 12 ringkasan kota** hingga 31 Januari 2026 sama. Pembaruan Januari memerlukan rata-rata 3,36 detik untuk ETL dan 7,01 detik untuk ELT. Pengulangan tiga hari tanpa koreksi menghasilkan nol perubahan di kedua jalur.
+
+![Perbandingan waktu dan memori ETL dan ELT pada PostgreSQL lokal](docs/benchmark.svg)
+
 ### Membaca hasil notebook
+
+[Eksekusi ETL di Colab](https://github.com/Yogskiy/big-data-kelompok-7-weather/blob/872766388915ef86c0eeea79703d6c7258b93ac2/notebooks/ETL_Pipeline.ipynb) menambahkan 8.928 observasi Januari 2026 sehingga totalnya 219.456. Proses ini memperbaiki empat nilai titik embun yang melebihi suhu udara. Untuk melanjutkan pembaruan, aktifkan kembali `AMBIL_API`.
 
 [Eksekusi ELT di Colab](https://github.com/Yogskiy/big-data-kelompok-7-weather/blob/a1253539667b2cfd5e01f1b39a939001d6345df5/notebooks/ELT_Pipeline.ipynb) mencakup 312.480 observasi hingga 20 Desember 2026. API dilewati. Jumlah data mentah dan bersih tetap sama karena hasil SQL sudah sesuai. Ada 34.128 probabilitas kosong pada sumber dan nol setelah Transform.
 
-[Demonstrasi ETL lokal](notebooks/ETL_Pipeline.ipynb) dan [demonstrasi ELT lokal](https://github.com/Yogskiy/big-data-kelompok-7-weather/blob/f432937cb4bd84eb3385fb03ef2ae412cf481c75/notebooks/ELT_Pipeline.ipynb) menunjukkan perubahan setelah satu hari API. Bandingkan jumlah baris kedua jalur pada rentang waktu yang sama.
+[Demonstrasi ETL lokal](https://github.com/Yogskiy/big-data-kelompok-7-weather/blob/0e723884d390dcb50d3c2a523e63dd324c04e269/notebooks/ETL_Pipeline.ipynb) dan [demonstrasi ELT lokal](https://github.com/Yogskiy/big-data-kelompok-7-weather/blob/f432937cb4bd84eb3385fb03ef2ae412cf481c75/notebooks/ELT_Pipeline.ipynb) menunjukkan perubahan setelah satu hari API. Bandingkan jumlah baris kedua jalur pada rentang waktu yang sama.
 
 | Tahap demonstrasi | ETL bersih | ELT mentah | ELT bersih |
 |---|---:|---:|---:|
