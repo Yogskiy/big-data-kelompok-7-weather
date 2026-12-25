@@ -41,6 +41,8 @@ Gunakan `city` dan kedua waktu untuk menentukan baris dan pembagian data. Hanya 
 
 ## Pemeriksaan awal CSV 2024–2025
 
+[Notebook EDA prediksi hujan](../notebooks/EDA_Prediksi_Hujan.ipynb) memakai 2024 untuk eksplorasi fitur dan 2025 untuk evaluasi berdasarkan waktu target. Pada 2025, prediksi persistensi mencapai F1 hujan 0,822 dan akurasi 85,3%. Prediksi kelas mayoritas mencapai akurasi 58,7% dan melewatkan seluruh jam hujan. Gunakan kedua prediksi ini sebagai pembanding saat mengevaluasi model.
+
 - 84.322 dari 210.528 observasi memiliki presipitasi hasil rekonsiliasi minimal 0,1 mm (40,05%).
 - Setelah memasangkan jam berikutnya, tersedia 210.516 pasangan dan 84.320 label positif. Dua belas jam terakhir tanpa pasangan, satu per lokasi, tidak diberi label kering.
 - Tiga jam awal setiap lokasi belum memiliki riwayat lengkap untuk perubahan tekanan tiga jam. Pertahankan nilai kosong sampai tahap persiapan model. Jangan mengisinya menggunakan jam mendatang.

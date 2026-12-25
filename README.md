@@ -148,6 +148,8 @@ Setel `WEATHER_SYNC_ENABLED` ke `false` untuk menjeda jadwal. Eksekusi manual te
 
 ## Dokumentasi
 
+[Buka EDA prediksi hujan di Colab](https://colab.research.google.com/github/Yogskiy/big-data-kelompok-7-weather/blob/wildan/notebooks/EDA_Prediksi_Hujan.ipynb). Notebook CPU ini memakai CSV 2024–2025 dan dapat berjalan tanpa kredensial. Analisis 2024 mencakup pola hujan per lokasi, musim dan jam serta hubungan fitur dengan hujan satu jam ke depan. Evaluasi 2025 membandingkan kelas mayoritas dan persistensi. Untuk menjalankan secara lokal, pasang dependensi dengan `python -m pip install -r requirements-eda.txt` lalu buka [notebook EDA](notebooks/EDA_Prediksi_Hujan.ipynb) di Jupyter.
+
 - [Langkah ETL dan ELT, contoh data, dan cara mengulang pemrosesan](docs/architecture.md)
 - [Kamus data dan satuan](docs/data_dictionary.md)
 - [Aturan pembersihan, perubahan pola presipitasi dan validasi](docs/data_quality.md)
