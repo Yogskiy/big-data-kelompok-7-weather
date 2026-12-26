@@ -12,6 +12,8 @@ __pycache__/
 data/local/
 data/output/
 data/incremental/
+data/raw/openmeteo/
+logs/extract/
 *.log
 .ipynb_checkpoints/
 .agents/

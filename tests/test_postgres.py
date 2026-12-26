@@ -161,7 +161,7 @@ class PostgresTests(unittest.TestCase):
             tomorrow = DAY + timedelta(days=1)
             with patch("main.fetch_batch", return_value=sample(tomorrow)) as fetch:
                 sync_postgres(db, None, "etl", tomorrow, tomorrow)
-                fetch.assert_called_once_with(None, tomorrow, tomorrow)
+                fetch.assert_called_once_with(None, tomorrow, tomorrow, pipeline="ETL")
             self.assertEqual(etl.audit(db), 211104)
             self.assertEqual(len(table_coverage(db, "etl.weather_hourly")), 3)
             self.assertEqual(min(update_days(db, DAY + timedelta(days=6), table="etl.weather_hourly")),

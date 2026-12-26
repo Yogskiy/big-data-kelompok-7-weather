@@ -2,6 +2,8 @@
 
 Proyek Big Data Kelompok 7 mengolah data cuaca per jam di 12 kota dan kabupaten Jawa Barat sebagai persiapan untuk prediksi hujan. Kedua jalur membaca sumber yang sama dan menyimpan hasil secara terpisah.
 
+Analisis membantu pengelola kegiatan luar ruang memilih waktu dan lokasi berdasarkan frekuensi hujan, hujan lebat, intensitas maksimum, dan peluang hujan berlanjut satu jam kemudian. Lihat [empat pertanyaan analitik, rumus KPI dan pembanding](docs/analytical_questions.md).
+
 ## Urutan proses dan alat yang digunakan
 
 ```mermaid
@@ -80,6 +82,8 @@ python -m jupyter lab notebooks/ETL_Pipeline.ipynb notebooks/ELT_Pipeline.ipynb
 
 [CSV historis](data/raw/weather_jabar_historical.csv) memuat **210.528 baris** dari 1 Januari 2024 sampai 31 Desember 2025 WIB. Setiap lokasi memiliki 17.544 jam. Pembaruan API menambahkan hingga 288 pasangan `(city, time)` per hari untuk setiap jalur. CSV historis tetap sama agar hasil awal bisa direproduksi.
 
+Open-Meteo memasok seri cuaca. [Wilayah.id](https://wilayah.id/) menyediakan [referensi terpisah untuk 27 kabupaten dan kota](data/raw/wilayah_jabar.json). Pencocokan memakai nama lengkap termasuk Kota atau Kabupaten. Hasilnya mencakup [12 kode lokasi](docs/locations.csv) tanpa mengubah kedua tabel bersih. Lihat [asal data, tanggal pengambilan, lisensi dan log Extract](docs/sources.md).
+
 ## Menjalankan kedua jalur secara lokal
 
 Gunakan Python 3.12. Dari direktori proyek, jalankan perintah berikut di PowerShell.
@@ -88,10 +92,13 @@ Gunakan Python 3.12. Dari direktori proyek, jalankan perintah berikut di PowerSh
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
 python -m pip install -r requirements.txt
+python -m src.etl.extract
 python main.py --export
 ```
 
-Secara bawaan, program memakai SQLite lokal di `data/local/weather.db`. Pemrosesan historis berjalan tanpa koneksi API maupun kredensial. Opsi `--export` menghasilkan empat CSV di `data/output/`.
+Perintah `python -m src.etl.extract` memeriksa dua berkas mentah tanpa database atau internet, menulis log ke `logs/extract/` dan menghasilkan `data/output/locations.csv`. Pada riwayat lengkap, jumlah baris sebelum dan sesudah join sama, dengan nol baris tidak cocok. Pemeriksaan ini bisa dijalankan ulang walaupun database sudah lengkap.
+
+Secara bawaan, `main.py` memakai SQLite lokal di `data/local/weather.db`. Pemrosesan historis berjalan tanpa koneksi API maupun kredensial. Opsi `--export` menghasilkan empat CSV di `data/output/`.
 
 | Jalur | Data per jam | Ringkasan per kota |
 |---|---|---|
@@ -155,6 +162,6 @@ Setel `WEATHER_SYNC_ENABLED` ke `false` untuk menjeda jadwal. Eksekusi manual te
 - [Aturan pembersihan, perubahan pola presipitasi dan validasi](docs/data_quality.md)
 - [Data untuk prediksi hujan dan risiko kebocoran target](docs/rain_prediction.md) · [Contoh SQL satu jam ke depan](sql/examples/rain_next_hour.sql)
 
-Data berasal dari [Open-Meteo Historical Forecast API](https://open-meteo.com/en/docs/historical-forecast-api) dengan atribusi [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Data merupakan keluaran model cuaca. Label hujan dari model belum divalidasi terhadap pengamatan stasiun.
+Data cuaca berasal dari [Open-Meteo Historical Forecast API](https://open-meteo.com/en/docs/historical-forecast-api) dengan atribusi [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Data merupakan keluaran model cuaca. Label hujan dari model belum divalidasi terhadap pengamatan stasiun.
 
 **Kelompok 7** · Hilarius Yoga Baskoro dan Wildan Janitra Ramadhan

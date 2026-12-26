@@ -59,8 +59,11 @@ def batches(db, client, through, start=None, *, also_load=None, table=None):
     days = update_days(db, through, start, table=table)
     if also_load is not None:
         days |= update_days(also_load, through, start)
+    pipeline = "ELT" if db.postgres else "SHARED"
+    if table == "etl.weather_hourly":
+        pipeline = "ETL"
     for first, last in date_ranges(days):
-        yield fetch_batch(client, first, last), first, last
+        yield fetch_batch(client, first, last, pipeline=pipeline), first, last
 
 
 def sync(db, client, through, start=None, *, also_load=None):

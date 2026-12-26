@@ -65,7 +65,8 @@ def sync_postgres(db, client, pipeline, through, start=None):
                 if pipeline in ("etl", "both") else set())
     elt_days = update_days(db, through, start) if pipeline in ("elt", "both") else set()
     for first, last in date_ranges(etl_days | elt_days):
-        raw = fetch_batch(client, first, last)
+        label = "SHARED" if pipeline == "both" else pipeline.upper()
+        raw = fetch_batch(client, first, last, pipeline=label)
         validate_batch(raw, first, last)
         for lo, hi in date_ranges(day for day in elt_days if first <= day <= last):
             batch = raw.loc[raw.time.str[:10].between(str(lo), str(hi))]
