@@ -3,6 +3,8 @@
 import os
 import unittest
 from datetime import timedelta
+from pathlib import Path
+from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
 from main import sync_postgres
@@ -10,6 +12,9 @@ from src.common.database import POSTGRES_TABLES, connect
 from src.common.report import coverage as table_coverage
 from src.comparison import compare
 from src.config import FIRST, ROOT
+from src.elt import analysis
+from src.elt.analysis_compare import compare_features
+from src.elt.analysis_load import load_file
 from src.elt.extract import extract_history
 from src.elt.load import load_update
 from src.elt.pipeline import publish, run
@@ -37,6 +42,68 @@ class PostgresTests(unittest.TestCase):
             if not db.is_empty():
                 raise ValueError("Use a fresh disposable database")
             db.initialize()
+
+    def test_analytical_sql_replay_api_parity_and_rollback(self):
+        with TemporaryDirectory() as tmp, connect(dsn=self.dsn) as db:
+            root = Path(tmp)
+            prior = counts(db)
+            output, folder, files, through = analysis.run_analysis(
+                db, output_dir=root, demo=True, logs=[ROOT / "logs/examples/openmeteo.jsonl"])
+            self.assertEqual(through, DAY)
+            result = compare_features(output, folder, files, through)
+            self.assertTrue(result["match"])
+            self.assertEqual((result["elt_rows"], result["columns"]), (210816, 36))
+            with db.transaction():
+                self.assertEqual(db.scalar("SELECT count(*) FROM raw.weather_history"), 210528)
+                self.assertEqual(db.scalar("SELECT count(*) FROM raw.weather_json"), 13)
+                self.assertEqual(db.scalar("SELECT count(*) FROM raw.weather_history WHERE _source_file IS NULL "
+                                           "OR _loaded_at IS NULL"), 0)
+                self.assertEqual(db.scalar("SELECT count(*) FROM meta.load_log WHERE run_id=? "
+                                           "AND status='SUCCESS' AND size_mb>0 AND source_rows>0", (folder.name,)), 17)
+                self.assertEqual(db.scalar("SELECT count(*) FROM meta.weather_quality WHERE run_id=? "
+                                           "AND after_violations=0", (folder.name,)), 6)
+                self.assertEqual(db.scalar("SELECT before_violations FROM meta.weather_quality "
+                                           "WHERE run_id=? AND rule='uniqueness'", (folder.name,)), 2108)
+                self.assertEqual(db.scalar("SELECT sum(city_hours) FROM mart.elt_weather_monthly"), 210816)
+                wet, heavy, pairs, continuing = db.execute("""
+                    SELECT sum(wet_hours), sum(heavy_hours), sum(wet_pairs), sum(continuing_pairs)
+                    FROM mart.elt_weather_monthly WHERE month_wib < '2026-01-01'
+                """).fetchone()
+                self.assertEqual((wet, heavy, pairs), (84322, 1157, 84322))
+                # Pair the last December hour with January before filtering the origin month.
+                self.assertEqual(continuing, 69715 + db.scalar("""
+                    SELECT count(*) FROM mart.elt_weather_features a
+                    JOIN mart.elt_weather_features b ON b.city=a.city AND b.time=a.time+interval '1 hour'
+                    WHERE a.time='2025-12-31 23:00+07' AND a.precipitation>=0.1 AND b.precipitation>=0.1
+                """))
+                self.assertEqual(db.scalar("SELECT count(*) FROM mart.elt_weather_features "
+                                           "WHERE time::date='2026-01-01' AND "
+                                           "(pressure_change_3h IS NULL OR rain_mm_last_3h IS NULL)"), 0)
+                self.assertEqual(db.scalar("SELECT count(*) FROM mart.elt_weather_features "
+                                           "WHERE is_rain_outlier AND precipitation=3.6"), 0)
+            self.assertEqual(counts(db), prior)
+
+            # The same bytes must not create another 210,528 raw rows.
+            load_file(db, "replay", "history", ROOT / "data/raw/weather_jabar_historical.csv")
+            with db.transaction():
+                self.assertEqual(db.scalar("SELECT status FROM meta.load_log WHERE run_id='replay'"), "REUSED")
+                self.assertEqual(db.scalar("SELECT count(*) FROM raw.weather_history"), 210528)
+            # Force a failure after replacing the mart to exercise transactional rollback.
+            failed = [("broken", "mart.elt_weather_features",
+                       "DELETE FROM mart.elt_weather_features WHERE time::date='2026-01-01'; SELECT 1/0")]
+            from psycopg2.errors import DivisionByZero
+            with patch.object(analysis, "statements", return_value=failed), self.assertRaises(DivisionByZero):
+                analysis.publish(db, "rollback", DAY, False, root)
+            with db.transaction():
+                self.assertEqual(db.scalar("SELECT count(*) FROM mart.elt_weather_features"), 210816)
+                self.assertEqual(db.scalar("SELECT status FROM meta.transform_log WHERE run_id='rollback'"), "FAILED")
+            invalid = root / "invalid.json"
+            invalid.write_text("{}")
+            with self.assertRaises(ValueError):
+                load_file(db, "bad-json", "wilayah", invalid, root=root)
+            with db.transaction():
+                self.assertEqual(db.scalar("SELECT status FROM meta.load_log WHERE run_id='bad-json'"), "FAILED")
+                self.assertEqual(db.scalar("SELECT count(*) FROM raw.weather_json"), 13)
 
     def test_comparison_checks_shared_dates_keys_values_and_summaries(self):
         # Keep the tiny comparison fixtures independent of the historical tests.

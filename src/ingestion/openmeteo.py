@@ -44,19 +44,24 @@ def extract_openmeteo(run, client, city, start, end):
     return path
 
 
+def read_response(path, city):
+    """Use the same Python projection for a new download and a verified replay."""
+    payload = json.loads(path.read_bytes())
+    if payload["utc_offset_seconds"] != 7 * 3600:
+        raise ValueError(f"Unexpected timezone for {city}")
+    frame = pd.DataFrame(payload["hourly"])
+    frame["city"] = city
+    frame["latitude"] = payload["latitude"]
+    frame["longitude"] = payload["longitude"]
+    frame["elevation_m"] = payload["elevation"]
+    return frame[RAW]
+
+
 def fetch_batch(client, start, end, *, pipeline="SHARED"):
     run = Extraction(pipeline)
     locations = location_reference(run.geography())
     frames = []
     for city in locations.itertuples(index=False):
         path = extract_openmeteo(run, client, city, start, end)
-        payload = json.loads(path.read_bytes())
-        if payload["utc_offset_seconds"] != 7 * 3600:
-            raise ValueError(f"Unexpected timezone for {city.city}")
-        frame = pd.DataFrame(payload["hourly"])
-        frame["city"] = city.city
-        frame["latitude"] = payload["latitude"]
-        frame["longitude"] = payload["longitude"]
-        frame["elevation_m"] = payload["elevation"]
-        frames.append(frame[RAW])
+        frames.append(read_response(path, city.city))
     return pd.concat(frames, ignore_index=True)

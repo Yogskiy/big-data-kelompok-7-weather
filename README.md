@@ -58,6 +58,21 @@ python -m src.etl.analysis --demo-duplicates
 
 Perintah terakhir menguji 2.105 duplikat dalam salinan terpisah. Lihat [log setiap langkah](logs/examples/transform/steps.csv), [enam pemeriksaan](logs/examples/transform/validation.csv) dan [boxplot](logs/examples/transform/boxplots.png).
 
+### Transform ELT untuk analisis hujan
+
+[Analisis ELT](docs/elt_transform.md) memuat CSV dan dokumen JSON asli ke PostgreSQL terpisah. Enam skrip SQL menghasilkan **36 kolom per jam** dan ringkasan bulanan. Dua tabel bersih di Supabase tetap memiliki 26 kolom. Untuk melihat contoh tanpa kredensial, jalankan sel persiapan dan bagian **Analisis ELT** di [notebook ELT](notebooks/ELT_Pipeline.ipynb). Berhenti sebelum **Koneksi operasional**.
+
+Untuk menghitung ulang hasil, siapkan database PostgreSQL 15+ khusus analisis dan gunakan URL milik database tersebut. Contoh PowerShell berikut memakai alamat lokal.
+
+```powershell
+python -m pip install -r requirements.txt
+$env:WEATHER_ANALYSIS_DATABASE_URL = "postgresql://user:password@127.0.0.1:5432/weather_analysis"
+python -m src.elt.analysis --compare
+python -m src.elt.analysis --api-log logs/examples/openmeteo.jsonl --compare
+```
+
+Perintah pertama membandingkan [210.528 baris historis](logs/examples/elt/comparison.json) dengan perhitungan ETL independen. Perintah kedua menambahkan 1 Januari 2026 dari arsip tanpa menghubungi API. Hasilnya [210.816 baris](logs/examples/elt/api_comparison.json). Seluruh kunci dan nilai sama pada kedua percobaan. Lihat [metadata Load](logs/examples/elt/load_log.csv), [waktu setiap skrip SQL](logs/examples/elt/transform_log.csv) dan [enam validasi](logs/examples/elt/validation.csv).
+
 ### Membandingkan ETL dan ELT
 
 [Buka notebook perbandingan di Colab](https://colab.research.google.com/github/Yogskiy/big-data-kelompok-7-weather/blob/wildan/notebooks/Perbandingan_ETL_ELT.ipynb) · [Lihat notebook](notebooks/Perbandingan_ETL_ELT.ipynb) · [Laporan dan metode](docs/comparison.md)
@@ -172,6 +187,7 @@ Setel `WEATHER_SYNC_ENABLED` ke `false` untuk menjeda jadwal. Eksekusi manual te
 [Buka EDA prediksi hujan di Colab](https://colab.research.google.com/github/Yogskiy/big-data-kelompok-7-weather/blob/wildan/notebooks/EDA_Prediksi_Hujan.ipynb). Notebook CPU ini memakai CSV 2024–2025 dan dapat berjalan tanpa kredensial. Analisis 2024 mencakup pola hujan per lokasi, musim dan jam serta hubungan fitur dengan hujan satu jam ke depan. Evaluasi 2025 membandingkan kelas mayoritas dan persistensi. Untuk menjalankan secara lokal, pasang dependensi dengan `python -m pip install -r requirements-eda.txt` lalu buka [notebook EDA](notebooks/EDA_Prediksi_Hujan.ipynb) di Jupyter.
 
 - [Langkah ETL dan ELT, contoh data, dan cara mengulang pemrosesan](docs/architecture.md)
+- [Analisis ETL dengan pandas](docs/etl_transform.md) · [Analisis ELT dengan PostgreSQL](docs/elt_transform.md)
 - [Kamus data dan satuan](docs/data_dictionary.md)
 - [Aturan pembersihan, perubahan pola presipitasi dan validasi](docs/data_quality.md)
 - [Data untuk prediksi hujan dan risiko kebocoran target](docs/rain_prediction.md) · [Contoh SQL satu jam ke depan](sql/examples/rain_next_hour.sql)

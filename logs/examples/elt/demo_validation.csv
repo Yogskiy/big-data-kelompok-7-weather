@@ -1,0 +1,7 @@
+rule,before_violations,before_status,after_violations,after_status
+datatype,1,FAIL,0,PASS
+distribution,12,FAIL,0,PASS
+null,34469,FAIL,0,PASS
+range,12,FAIL,0,PASS
+referential_integrity,0,PASS,0,PASS
+uniqueness,2105,FAIL,0,PASS

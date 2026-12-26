@@ -6,6 +6,8 @@ CSV historis memuat satu baris untuk setiap kota dan jam selama 2024–2025. Mul
 
 Kedua jalur memeriksa nama lokasi terhadap [referensi wilayah](sources.md) saat membaca riwayat atau mengambil pembaruan. Setiap respons API disimpan sebagai JSON asli sebelum pembacaan `hourly`. Program kemudian membentuk 23 kolom untuk pemrosesan. Arsip JSON mencakup metadata dan satuan tambahan yang tidak masuk tabel mentah ELT. Kode wilayah dipakai dalam nama berkas dan log. Kolom di Supabase tetap sama.
 
+Untuk analisis hujan dengan 36 kolom, [ETL](etl_transform.md) menghitung fitur dengan pandas. [ELT](elt_transform.md) memuat seluruh dokumen JSON dan CSV ke database analisis tersendiri, lalu menghitung fitur dan ringkasan bulanan dengan SQL. Perbandingan membaca sumber yang sama untuk kedua perhitungan. Bagian berikut menjelaskan pemrosesan operasional dengan 26 kolom bersih.
+
 ## ELT · Extract, Load, Transform
 
 1. **Extract**. [Modul Python](../src/elt/extract.py) memeriksa riwayat yang sudah tersedia. Jika tabel mentah kosong, pandas membaca CSV. Jika riwayat belum lengkap, program berhenti agar penyebabnya bisa diperiksa. Opsi API menggunakan requests untuk mengambil satu respons per kota dalam setiap batch.

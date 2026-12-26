@@ -2,6 +2,8 @@
 
 Untuk 2024–2025, setiap lokasi menghasilkan 17.544 jam. Setelah Transform, **210.528 baris × 36 kolom** tersedia untuk analisis. Enam pemeriksaan lulus. Dua puluh enam kolom pertama memuat nilai bersih yang sama dengan ETL operasional. Waktu pada hasil analisis ditulis sampai detik dalam WIB. Sepuluh kolom berikutnya berisi kode wilayah, penanda pencilan, dua hasil normalisasi, satu kode ordinal, dan lima fitur cuaca.
 
+[Analisis ELT](elt_transform.md) menghitung 36 kolom yang sama dalam PostgreSQL. Opsi `--compare` pada perintah ELT menjalankan ulang perhitungan Python pada masukan yang sama.
+
 ## Menjalankan ulang
 
 Dengan Python 3.12 dari akar proyek, jalankan perintah berikut. Kedua percobaan menggunakan [sumber lokal](sources.md) dan tidak memerlukan kredensial atau koneksi database.
