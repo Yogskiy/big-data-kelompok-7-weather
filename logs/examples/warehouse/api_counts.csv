@@ -1,0 +1,7 @@
+table_name,transform_rows,rows_after,actual_rows,matches
+dim_date,732,732,732,True
+dim_hour,24,24,24,True
+dim_location,12,12,12,True
+dim_rain,5,5,5,True
+dim_weather,28,28,28,True
+fact_weather_hourly,210816,210816,210816,True

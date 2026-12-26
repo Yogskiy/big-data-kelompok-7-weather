@@ -24,8 +24,10 @@ from src.etl import pipeline as etl
 from src.etl.extract import extract_update
 from src.etl.load import load_batch
 from src.etl.transform import transform
+from src.etl.warehouse import analytics, load_warehouse
 from src.ingestion.incremental import update_days
 from tests.helpers import DAY, sample
+from tests.test_warehouse import example
 
 
 @unittest.skipUnless(os.getenv("WEATHER_TEST_DATABASE_URL"), "Requires an empty local test database")
@@ -42,6 +44,46 @@ class PostgresTests(unittest.TestCase):
             if not db.is_empty():
                 raise ValueError("Use a fresh disposable database")
             db.initialize()
+
+    def test_warehouse_replay_cross_month_pairs_and_rollback(self):
+        import pandas as pd
+        from psycopg2.errors import CheckViolation, ForeignKeyViolation
+
+        result, metadata = example()
+        with TemporaryDirectory() as tmp, connect(dsn=self.dsn) as db:
+            root = Path(tmp)
+            prior = counts(db)
+            first = load_warehouse(db, result, metadata, output_dir=root)
+            analytics(db, first, result.data)
+            self.assertEqual(len(list(first.glob("[0-9][0-9]_*.csv"))), 8)
+            self.assertTrue(pd.read_csv(first / "01_counts.csv").matches.all())
+            self.assertEqual(pd.read_csv(first / "02_orphans.csv").orphans.sum(), 0)
+            monthly = pd.read_csv(first / "03_monthly.csv")
+            self.assertEqual(monthly.wet_pairs.tolist(), [31*288, 29*288, 288-12])
+            self.assertEqual(monthly.heavy_hours.tolist(), [31*12, 29*12, 12])
+            self.assertEqual(monthly.persistence_pct.tolist(), [100.0]*3)
+            self.assertEqual(len(pd.read_csv(first / "05_change.csv")), 2)
+            self.assertEqual(pd.read_csv(first / "07_moving.csv").wet_pct_7d.isna().sum(), 6)
+            self.assertTrue((first / "roundtrip.json").exists())
+            with self.assertRaises(ForeignKeyViolation), db.transaction():
+                db.execute("DELETE FROM dw.dim_date WHERE date_wib='2024-02-29'")
+
+            second = load_warehouse(db, result, metadata, output_dir=root)
+            self.assertEqual(pd.read_csv(second / "load_log.csv").rows_changed.sum(), 0)
+            result.data.at[0, "visibility"] = 8000.0
+            corrected = load_warehouse(db, result, metadata, output_dir=root)
+            self.assertEqual(pd.read_csv(corrected / "load_log.csv").rows_changed.sum(), 1)
+            # Late constraint failure must undo even the dimension changes.
+            result.data.loc[result.data.city == "Bandung", "region"] = "invalid region"
+            result.data.at[0, "relative_humidity_2m"] = -1
+            with self.assertRaises(CheckViolation):
+                load_warehouse(db, result, metadata, output_dir=root)
+            with db.transaction():
+                self.assertEqual(db.scalar("SELECT count(*) FROM meta.etl_load_log WHERE status='FAILED'"), 1)
+                self.assertEqual(db.scalar("SELECT count(*) FROM meta.etl_load_log WHERE status='ROLLED_BACK'"), 5)
+                self.assertEqual(db.scalar("SELECT count(*) FROM dw.fact_weather_hourly"), len(result.data))
+                self.assertEqual(db.scalar("SELECT region FROM dw.dim_location WHERE city='Bandung'"), "Bandung Raya")
+            self.assertEqual(counts(db), prior)
 
     def test_analytical_sql_replay_api_parity_and_rollback(self):
         with TemporaryDirectory() as tmp, connect(dsn=self.dsn) as db:

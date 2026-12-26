@@ -4,6 +4,8 @@ Untuk 2024–2025, setiap lokasi menghasilkan 17.544 jam. Setelah Transform, **2
 
 [Analisis ELT](elt_transform.md) menghitung 36 kolom yang sama dalam PostgreSQL. Opsi `--compare` pada perintah ELT menjalankan ulang perhitungan Python pada masukan yang sama.
 
+Setelah Transform, [Load ke warehouse ETL](warehouse.md) memeriksa data dan membentuk lima dimensi serta fakta per jam. Perintah `python -m src.etl.warehouse` mencakup Transform dan Load.
+
 ## Menjalankan ulang
 
 Dengan Python 3.12 dari akar proyek, jalankan perintah berikut. Kedua percobaan menggunakan [sumber lokal](sources.md) dan tidak memerlukan kredensial atau koneksi database.

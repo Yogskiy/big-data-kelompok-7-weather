@@ -58,6 +58,20 @@ python -m src.etl.analysis --demo-duplicates
 
 Perintah terakhir menguji 2.105 duplikat dalam salinan terpisah. Lihat [log setiap langkah](logs/examples/transform/steps.csv), [enam pemeriksaan](logs/examples/transform/validation.csv) dan [boxplot](logs/examples/transform/boxplots.png).
 
+### Load ETL ke data warehouse
+
+[Warehouse PostgreSQL](docs/warehouse.md) menghubungkan satu fakta per lokasi dan jam dengan lima dimensi. Hasil untuk 2024–2025 memuat **210.528 observasi**, tanpa kunci asing yang kehilangan pasangan. [Pembacaan ulang](logs/examples/warehouse/roundtrip.json) menghasilkan 36 kolom yang sama dengan Transform Python. Di notebook ETL, bagian **Load ETL · Data warehouse** dapat menampilkan contoh tanpa akses database.
+
+Untuk menjalankan dari awal, siapkan database analisis PostgreSQL 15+ dan ganti URL contoh. Perintah ini menjalankan Transform, Load, verifikasi dan delapan kueri.
+
+```powershell
+python -m pip install -r requirements-eda.txt
+$env:WEATHER_ANALYSIS_DATABASE_URL = "postgresql://user:password@127.0.0.1:5432/weather_analysis"
+python -m src.etl.warehouse
+```
+
+[ERD](docs/warehouse.md#erd) · [DDL](sql/ddl_etl.sql) · [Kamus data](docs/warehouse_dictionary.md) · [SQL](sql/analytics_queries.sql) · [Hasil dan interpretasi](docs/warehouse_queries.md) · [Log Load](logs/examples/warehouse/load_log.csv)
+
 ### Transform ELT untuk analisis hujan
 
 [Analisis ELT](docs/elt_transform.md) memuat CSV dan dokumen JSON asli ke PostgreSQL terpisah. Enam skrip SQL menghasilkan **36 kolom per jam** dan ringkasan bulanan. Dua tabel bersih di Supabase tetap memiliki 26 kolom. Untuk melihat contoh tanpa kredensial, jalankan sel persiapan dan bagian **Analisis ELT** di [notebook ELT](notebooks/ELT_Pipeline.ipynb). Berhenti sebelum **Koneksi operasional**.

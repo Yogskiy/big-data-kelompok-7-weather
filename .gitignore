@@ -16,6 +16,7 @@ data/raw/openmeteo/
 logs/extract/
 logs/transform/
 logs/elt_transform/
+logs/warehouse/
 *.log
 .ipynb_checkpoints/
 .agents/

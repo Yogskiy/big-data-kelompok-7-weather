@@ -4,27 +4,12 @@ import json
 
 import pandas as pd
 
-from src.common.analysis_schema import KEY
+from src.common.feature_comparison import differences
 from src.config import TIMEZONE
 from src.etl.analysis import analyze
 from src.etl.extract import read_sources
 from src.ingestion.openmeteo import read_response
 from src.ingestion.raw import Extraction
-
-
-def differences(etl, elt):
-    if list(etl) != list(elt):
-        raise ValueError("ETL and ELT column names or order differ")
-    left = etl.set_index(KEY, verify_integrity=True)
-    right = elt.set_index(KEY, verify_integrity=True)
-    a, b = left.align(right, join="inner", axis=0)
-    left_only, right_only = len(left) - len(a), len(right) - len(b)
-    different = ~(a.eq(b).fillna(False) | (a.isna() & b.isna()))
-    hours = int(different.any(axis=1).sum())
-    return {"etl_rows": len(left), "elt_rows": len(right), "columns": len(etl.columns),
-            "only_etl": left_only, "only_elt": right_only, "different_hours": hours,
-            "match": bool(len(a) and not (left_only or right_only or hours)),
-            "by_column": different.sum().to_dict()}
 
 
 def compare_features(output, folder, files, through):

@@ -26,6 +26,10 @@ Untuk analisis hujan dengan 36 kolom, [ETL](etl_transform.md) menghitung fitur d
 
 [Notebook ETL](../notebooks/ETL_Pipeline.ipynb) dan `python main.py --postgres --pipeline etl --sync` menggunakan tabel tujuan yang sama untuk menentukan tanggal berikutnya. Keduanya dapat dilanjutkan dari komputer atau runtime baru tanpa berkas SQLite. Misalnya, untuk memperbaiki satu jam yang hilang pada 29 Februari 2024, Python memproses kembali 288 baris tanggal itu saja. Bila nilai lain tetap, tahap Load menambah satu baris dan melewati 287 baris identik.
 
+## Warehouse ETL untuk analisis hujan
+
+[Load analitik ETL](warehouse.md) menerima 36 kolom hasil pandas dan membentuk satu tabel fakta beserta lima dimensi pada skema `dw`. View `dw.weather_hourly` mengembalikan urutan kolom asli untuk verifikasi. [Kueri analitik](warehouse_queries.md) menguji keterhubungan dimensi dan mengukur pola hujan. Warehouse serta hasil analisis ELT di skema `mart` memakai database analisis terpisah dari sinkronisasi harian.
+
 ## Objek di skema public Supabase
 
 | Nama | Jenis | Isi |

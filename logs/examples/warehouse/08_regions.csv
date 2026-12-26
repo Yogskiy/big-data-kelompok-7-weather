@@ -1,0 +1,11 @@
+region,hour_block,is_weekend,city_hours,wet_pct,heavy_pct,peak_mm
+Bandung Raya,00–05,False,6276,15.52,0.00,8.5
+Bandung Raya,00–05,True,2496,15.14,0.00,3.6
+Bandung Raya,06–11,False,6276,19.92,0.10,16.5
+Bandung Raya,06–11,True,2496,19.91,0.12,14.4
+Bandung Raya,12–17,False,6276,68.91,1.72,22.4
+Bandung Raya,12–17,True,2496,69.83,2.44,27.9
+Bandung Raya,18–23,False,6276,43.13,0.14,17.3
+Bandung Raya,18–23,True,2496,40.75,0.00,8.7
+Bodebek,00–05,False,9414,23.18,0.03,12.5
+Bodebek,00–05,True,3744,22.04,0.03,12.9

@@ -1,5 +1,7 @@
 # Kamus data
 
+[Kamus data warehouse ETL](warehouse_dictionary.md) memuat nama, tipe, contoh, arti dan sumber setiap kolom pada fakta, dimensi dan log Load. Lihat juga [diagram relasi](warehouse.md#erd).
+
 Ekspor [fitur analisis ETL](etl_transform.md#standardisasi-dan-lima-fitur) dan [ELT](elt_transform.md) mempertahankan 26 kolom bersih, menulis waktu WIB dalam format `YYYY-MM-DD HH:MM:SS` dan menambah sepuluh kolom. Saat membaca CSV, tetapkan tipe `kode_wilayah` sebagai teks. PostgreSQL menyimpan waktu di `mart.elt_weather_features` sebagai `timestamptz`. Ekspor SQL menulis boolean sebagai `t` atau `f`. Lihat juga [arti kolom ringkasan bulanan](elt_transform.md#ringkasan-bulanan).
 
 Setiap baris mewakili satu titik grid model untuk satu jam. [Daftar lokasi](../config/cities.csv) menyimpan koordinat permintaan. Kolom pada data mentah menyimpan koordinat dan elevasi grid yang dikembalikan Open-Meteo.
