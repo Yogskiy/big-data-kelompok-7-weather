@@ -58,6 +58,7 @@ jobs:
             check=(--require-through "$cutoff")
           else
             echo "Read-only audit. No API calls or writes."
+            python -m src.analytics.audit
           fi
           report="$RUNNER_TEMP/weather-report.json"
           status=0
