@@ -48,6 +48,8 @@ flowchart LR
 
 Jalankan [Transform ETL](docs/etl_transform.md) tanpa akses Supabase untuk menghasilkan **210.528 baris dan 36 kolom** dari riwayat 2024–2025. Keluaran `data/output/etl/features.csv` menambahkan ID wilayah, penanda pencilan, normalisasi, kode intensitas dan lima fitur. Tabel bersih ETL dan ELT tetap memiliki 26 kolom.
 
+Di [notebook ETL](https://colab.research.google.com/github/Yogskiy/big-data-kelompok-7-weather/blob/wildan/notebooks/ETL_Pipeline.ipynb), jalankan sel persiapan dan dua sel **Analisis historis tanpa database**. Berhenti sebelum **Koneksi PostgreSQL** jika hanya ingin melihat Transform. Aktifkan `DEMO_DUPLIKAT` untuk percobaan terpisah. Untuk menjalankan dari komputer, gunakan perintah berikut.
+
 ```powershell
 python -m pip install -r requirements-eda.txt
 python -m src.etl.analysis
@@ -84,7 +86,7 @@ Pada dua pengujian PostgreSQL lokal, seluruh **219.456 observasi dan 12 ringkasa
 Untuk mengulang demonstrasi, pasang dependensi proyek, lalu setel `WEATHER_DATABASE_URL` ke PostgreSQL lokal kosong khusus latihan di `127.0.0.1`. Perintah `python main.py --postgres` mengisi riwayat ELT dan membiarkan tabel ETL kosong. Jalankan semua sel di setiap notebook pada kernel terpisah. Demo memanggil API untuk satu hari. Gunakan sesi baru tanpa `WEATHER_DEMO` untuk kembali ke mode biasa.
 
 ```powershell
-python -m pip install jupyterlab ipykernel
+python -m pip install -r requirements-eda.txt jupyterlab ipykernel
 python main.py --postgres
 $env:WEATHER_DEMO = "1"
 python -m jupyter lab notebooks/ETL_Pipeline.ipynb notebooks/ELT_Pipeline.ipynb
