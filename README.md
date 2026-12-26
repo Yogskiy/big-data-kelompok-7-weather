@@ -44,6 +44,18 @@ flowchart LR
 3. Secara bawaan, `AMBIL_API = False`. ETL mengisi hari historis yang belum lengkap. Jika riwayat lengkap, notebook memperagakan Transform pada sampel CSV tanpa mengirim data. ELT memeriksa hasil SQL terhadap seluruh data mentah yang sudah dimuat.
 4. Aktifkan `AMBIL_API` untuk mengambil **satu batch hingga 31 hari** per eksekusi. Tiap jalur memeriksa cakupannya sendiri. Bila tabel ETL baru berisi 2024–2025, batch pertama dimulai pada 1 Januari 2026 meskipun tabel ELT sudah lebih baru. Ulangi dari Extract atau gunakan CLI untuk mengejar seluruh periode.
 
+### Transform ETL untuk analisis hujan
+
+Jalankan [Transform ETL](docs/etl_transform.md) tanpa akses Supabase untuk menghasilkan **210.528 baris dan 36 kolom** dari riwayat 2024–2025. Keluaran `data/output/etl/features.csv` menambahkan ID wilayah, penanda pencilan, normalisasi, kode intensitas dan lima fitur. Tabel bersih ETL dan ELT tetap memiliki 26 kolom.
+
+```powershell
+python -m pip install -r requirements-eda.txt
+python -m src.etl.analysis
+python -m src.etl.analysis --demo-duplicates
+```
+
+Perintah terakhir menguji 2.105 duplikat dalam salinan terpisah. Lihat [log setiap langkah](logs/examples/transform/steps.csv), [enam pemeriksaan](logs/examples/transform/validation.csv) dan [boxplot](logs/examples/transform/boxplots.png).
+
 ### Membandingkan ETL dan ELT
 
 [Buka notebook perbandingan di Colab](https://colab.research.google.com/github/Yogskiy/big-data-kelompok-7-weather/blob/wildan/notebooks/Perbandingan_ETL_ELT.ipynb) · [Lihat notebook](notebooks/Perbandingan_ETL_ELT.ipynb) · [Laporan dan metode](docs/comparison.md)

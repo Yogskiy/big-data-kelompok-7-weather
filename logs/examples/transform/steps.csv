@@ -1,0 +1,21 @@
+step,rows_before,rows_after,affected,duration_s,reason
+datetime,210528,210528,0,0.081513,Tafsirkan waktu lokal sumber sebagai Asia/Jakarta.
+required_keys,210528,210528,0,0.047548,Sisihkan kunci kosong atau waktu tidak valid. Cakupan tetap wajib lengkap.
+deduplicate,210528,210528,0,0.0532,Pertahankan baris terakhir per city dan time menurut urutan sumber.
+validate_before,210528,210528,0,0.198402,Ukur enam aturan pada masukan sebelum perbaikan.
+coverage,210528,210528,0,1.180032,Periksa 24 jam per lokasi per hari dan nilai sumber wajib.
+integers,210528,210528,0,0.012232,Samakan tipe persentase bulat dan kode WMO tanpa pembulatan.
+snow,210528,210528,0,0.008552,Kolom salju tetap tersedia di sumber dan tidak masuk keluaran hujan.
+precipitation,210528,210528,41223,0.001956,Gunakan rain + showers agar definisi antarperiode sama.
+dew_point,210528,210528,11,0.001796,Batasi titik embun pada suhu udara.
+join_medians,210528,210528,0,0.03969,Left join kode WMO dan status hujan untuk mencari median tetap.
+impute,210528,210528,34128,0.002626,Isi hanya probabilitas kosong. Nilai nol tetap dipertahankan.
+join_cities,210528,210528,0,0.070768,Left join city untuk status dan wilayah.
+join_wmo,210528,210528,0,0.03309,Left join weather_code untuk label WMO.
+categories,210528,210528,0,0.077356,Kelompokkan intensitas hujan dan tekanan uap untuk analisis.
+join_geography,210528,210528,0,0.147144,Left join city untuk ID kabupaten/kota Wilayah.id.
+iqr,210528,210528,7598,0.008718,Tandai nilai di luar pagar IQR jam hujan 2024 tanpa menghapusnya.
+min_max,210528,210528,0,0.001442,Gunakan batas fisik 0–100 persen untuk kelembapan dan tutupan awan.
+ordinal,210528,210528,0,0.009804,Urutkan intensitas dari kering (0) sampai sangat lebat (4).
+features,210528,210528,0,0.030672,"Hitung waktu, hujan 3 jam, perubahan tekanan dan selisih titik embun per lokasi."
+validate_after,210528,210528,0,0.295178,Hentikan ekspor bila salah satu aturan gagal.

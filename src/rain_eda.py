@@ -4,6 +4,7 @@ import pandas as pd
 
 from src.common.validation import validate_batch
 from src.config import FIRST, HISTORY, LAST
+from src.etl.features import add_history
 from src.etl.transform import transform
 
 RAIN_THRESHOLD_MM = 0.1
@@ -25,12 +26,14 @@ def next_hour_examples(clean):
     """Align labels by city and exact WIB hour and build features through hour t."""
     fields = ["city", "time", "latitude", "longitude", "elevation_m",
               *WEATHER_FEATURES, "precipitation"]
-    data = clean[fields].rename(columns={"time": "prediction_time_wib", "precipitation": "rain_mm_t"})
-    prediction_time = "prediction_time_wib"
-    data[prediction_time] = pd.to_datetime(data[prediction_time], format="ISO8601")
-    data = data.sort_values(["city", prediction_time]).reset_index(drop=True)
-    if data.duplicated(["city", prediction_time]).any():
+    data = clean[fields].copy()
+    data["time"] = pd.to_datetime(data.time, format="ISO8601")
+    data = data.sort_values(["city", "time"]).reset_index(drop=True)
+    if data.duplicated(["city", "time"]).any():
         raise ValueError("The input must have a unique observation per city and hour.")
+    add_history(data)
+    data = data.rename(columns={"time": "prediction_time_wib", "precipitation": "rain_mm_t"})
+    prediction_time = "prediction_time_wib"
 
     by_city = data.groupby("city", sort=False)
     hour = pd.Timedelta(1, unit="h")
@@ -38,15 +41,7 @@ def next_hour_examples(clean):
     available = data["target_time_wib"].eq(data[prediction_time] + hour)
     data[TARGET] = by_city["rain_mm_t"].shift(-1).ge(RAIN_THRESHOLD_MM).astype("int8")
 
-    lag_two = by_city[prediction_time].shift(2)
-    lag_three = by_city[prediction_time].shift(3)
-    rain_sum = data["rain_mm_t"] + by_city["rain_mm_t"].shift(1) + by_city["rain_mm_t"].shift(2)
-    pressure_change = data["surface_pressure"] - by_city["surface_pressure"].shift(3)
-    data["rain_mm_last_3h"] = rain_sum.round(2).where(lag_two.eq(data[prediction_time] - 2 * hour))
-    data["pressure_change_3h"] = pressure_change.round(2).where(lag_three.eq(data[prediction_time] - 3 * hour))
-    data["hour_wib"] = data[prediction_time].dt.hour
-    data["month_wib"] = data[prediction_time].dt.month
-    return data.loc[available].reset_index(drop=True)
+    return data.loc[available].drop(columns="dew_point_gap_c").reset_index(drop=True)
 
 
 def binary_metrics(actual, prediction):

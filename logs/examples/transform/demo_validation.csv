@@ -1,0 +1,7 @@
+rule,before_violations,before_unit,before_status,after_violations,after_unit,after_status
+uniqueness,2105,baris kunci berulang,FAIL,0,baris kunci berulang,PASS
+null,34460,sel wajib atau jendela tidak sesuai,FAIL,0,sel wajib atau jendela tidak sesuai,PASS
+range,11,baris di luar batas,FAIL,0,baris di luar batas,PASS
+datatype,1,kolom (time),FAIL,0,kolom,PASS
+referential_integrity,0,baris tanpa referensi yang sesuai,PASS,0,baris tanpa referensi yang sesuai,PASS
+distribution,12,lokasi di luar toleransi,FAIL,0,lokasi di luar toleransi,PASS

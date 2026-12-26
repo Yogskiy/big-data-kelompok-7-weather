@@ -1,5 +1,7 @@
 # Kamus data
 
+Ekspor [fitur analisis ETL](etl_transform.md#standardisasi-dan-lima-fitur) mempertahankan 26 kolom bersih, menulis waktu WIB dalam format `YYYY-MM-DD HH:MM:SS` dan menambah sepuluh kolom. Saat membaca CSV, tetapkan tipe `kode_wilayah` sebagai teks.
+
 Setiap baris mewakili satu titik grid model untuk satu jam. [Daftar lokasi](../config/cities.csv) menyimpan koordinat permintaan. Kolom pada data mentah menyimpan koordinat dan elevasi grid yang dikembalikan Open-Meteo.
 
 ## Data mentah di sumber dan tabel ELT
