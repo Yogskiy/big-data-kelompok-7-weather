@@ -6,7 +6,11 @@ on:
   workflow_dispatch:
     inputs:
       sync_now:
-        description: Fetch data and update both pipelines (leave unchecked for a read-only audit)
+        description: Fetch weather and refresh operational and analytical outputs
+        type: boolean
+        default: false
+      analytics_only:
+        description: Publish analytical outputs from existing clean data without API or operational writes
         type: boolean
         default: false
       from_date:
@@ -44,11 +48,16 @@ jobs:
           WEATHER_DATABASE_URL: ${{ secrets.SUPABASE_DB_URL }}
           PGSSLMODE: require
           WRITE_DATA: ${{ github.event_name == 'schedule' || inputs.sync_now }}
+          ANALYTICS_ONLY: ${{ inputs.analytics_only }}
           FROM_DATE: ${{ inputs.from_date }}
           THROUGH: ${{ inputs.through }}
         shell: bash
         run: |
           set -euo pipefail
+          if [[ "$WRITE_DATA" == "true" && "$ANALYTICS_ONLY" == "true" ]]; then
+            echo "::error::Choose only one refresh mode."
+            exit 1
+          fi
           check=(--sync-status)
           if [[ "$WRITE_DATA" == "true" ]]; then
             cutoff="${THROUGH:-$(TZ=Asia/Jakarta date --date='2 days ago' +%F)}"
@@ -57,7 +66,7 @@ jobs:
             python -u main.py --postgres --pipeline both --sync "${args[@]}"
             check=(--require-through "$cutoff")
           else
-            echo "Read-only audit. No API calls or writes."
+            echo "Checking the current data without API calls or operational writes."
             python -m src.analytics.audit
           fi
           report="$RUNNER_TEMP/weather-report.json"
@@ -69,4 +78,16 @@ jobs:
             echo "::notice title=Weather comparison::$summary"
             echo "$summary" >> "$GITHUB_STEP_SUMMARY"
           fi
-          exit "$status"
+          if [[ "$status" != 0 ]]; then exit "$status"; fi
+          jq -e '.synchronized == true' "$report" > /dev/null
+      - name: Publish or verify private analytical outputs
+        env:
+          WEATHER_DATABASE_URL: ${{ secrets.SUPABASE_DB_URL }}
+          PGSSLMODE: require
+          PUBLISH: ${{ github.event_name == 'schedule' || inputs.sync_now || inputs.analytics_only }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          mode=--verify
+          if [[ "$PUBLISH" == "true" ]]; then mode=--publish; fi
+          python -u -m src.analytics "$mode" | tee -a "$GITHUB_STEP_SUMMARY"

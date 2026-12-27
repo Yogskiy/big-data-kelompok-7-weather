@@ -1,5 +1,7 @@
 # Data warehouse ETL untuk analisis hujan
 
+Dokumen ini menjelaskan eksperimen mandiri pada database analisis. [Versi Supabase](supabase_analytics.md) memakai view fakta dengan kolom yang sama dan tabel fitur terpisah untuk menghemat ruang. Gunakan database terpisah untuk percobaan di bawah.
+
 Satu baris fakta mewakili **satu lokasi dan satu jam WIB**. Pada periode 2024–2025 terdapat 12 lokasi × 731 tanggal × 24 jam = **210.528 observasi**. [Kelima dimensi dan fakta](../sql/ddl_etl.sql) berada di skema `dw` dalam database analisis PostgreSQL. [Kamus data](warehouse_dictionary.md) memuat tipe, arti, contoh nilai dan sumber setiap kolom.
 
 [Delapan kueri, hasil dan interpretasi](warehouse_queries.md) · [SQL analitik](../sql/analytics_queries.sql) · [Log pengujian](../logs/examples/warehouse)

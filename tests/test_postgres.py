@@ -8,6 +8,8 @@ from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
 from main import sync_postgres
+from src.analytics.audit import inspect
+from src.analytics.publish import refresh
 from src.common.database import POSTGRES_TABLES, connect
 from src.common.report import coverage as table_coverage
 from src.comparison import compare
@@ -44,6 +46,53 @@ class PostgresTests(unittest.TestCase):
             if not db.is_empty():
                 raise ValueError("Use a fresh disposable database")
             db.initialize()
+
+    def test_analytical_compact_publish_replay_corrections_and_rollback(self):
+        # One-day fixture inside a savepoint. Never commit the compact schema over the standalone one.
+        with connect(dsn=self.dsn) as db, patch("src.analytics.publish.LAST", FIRST):
+            before = inspect(db)
+            with db.transaction():
+                db.execute("SAVEPOINT compact_test")
+                # Isolate pre-existing standalone fixtures if tests run in another order.
+                for name in ("dw", "mart", "meta"):
+                    if name in before["schemas"]:
+                        db.execute(f"ALTER SCHEMA {name} RENAME TO previous_{name}")
+                for table in ("etl.weather_hourly", "elt.weather_hourly", db.raw_table):
+                    db.execute(f"DELETE FROM {db.name(table)}")
+                raw = sample(FIRST)
+                clean = transform(raw)
+                db.upsert(db.raw_table, raw)
+                for lane in ("etl", "elt"):
+                    db.upsert(lane + ".weather_hourly", clean)
+
+                with self.assertRaises(ValueError):
+                    refresh(db, write=False)
+                first = refresh(db, write=True)
+                self.assertEqual((first["observations"], first["monthly_rows"], first["changed_features"]),
+                                 (288, 12, 288))
+                self.assertEqual(refresh(db, write=True)["changed_features"], 0)
+                self.assertEqual(refresh(db, write=False)["different_hours"], 0)
+                self.assertEqual(db.scalar("SELECT count(*) FROM meta.analytical_publications"), 2)
+                self.assertEqual(db.scalar("SELECT count(*) FROM meta.etl_load_log"), 12)
+                self.assertEqual(db.scalar("SELECT count(*) FROM dw.fact_weather_hourly"), 288)
+                self.assertEqual(db.scalar("SELECT count(*) FROM dw.fact_hourly_features"), 288)
+                self.assertEqual(db.scalar("SELECT count(*) FROM dw.weather_hourly WHERE hour_wib = 0"), 12)
+                # A correction to one pressure reading also changes the difference three hours later.
+                clean.at[0, "surface_pressure"] = 2.0
+                db.upsert("etl.weather_hourly", clean)
+                db.execute("SAVEPOINT bad_pair")
+                with self.assertRaisesRegex(ValueError, "Analytical mismatch"):
+                    refresh(db, write=True)
+                db.execute("ROLLBACK TO SAVEPOINT bad_pair")
+                self.assertEqual(db.scalar("SELECT count(*) FROM meta.analytical_publications"), 2)
+                db.upsert("elt.weather_hourly", clean)
+                self.assertEqual(refresh(db, write=True)["changed_features"], 1)
+                self.assertEqual(db.scalar("SELECT count(*) FROM dw.weather_hourly WHERE pressure_change_3h=-2"), 1)
+                db.execute("ROLLBACK TO SAVEPOINT compact_test")
+            after = inspect(db)
+            self.assertEqual(before["schemas"], after["schemas"])
+            for key, source in before["operational"].items():
+                self.assertEqual(source["rows"], after["operational"][key]["rows"])
 
     def test_warehouse_replay_cross_month_pairs_and_rollback(self):
         import pandas as pd

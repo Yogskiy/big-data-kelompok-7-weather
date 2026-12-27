@@ -61,37 +61,51 @@ def prepare_tables(result, metadata):
             or not data.rain_intensity_category.eq(data.rain_intensity_code.map(rain)).all()):
         raise ValueError("Weather or rain codes do not match their labels")
 
+    facts = data.drop(columns=["city", "status_administratif", "region", "time", "month_wib",
+                               "weather_label", "rain_intensity_category"])
+    facts["date_wib"] = hours.dt.date
+    return {**dimensions(locations, through), FACT: facts}
+
+
+def dimensions(locations, through):
+    """Calendar and lookup rows shared by both physical layouts of the ETL star."""
     days = pd.date_range(FIRST, through)
     dates = pd.DataFrame({"date_wib": days.date, "year_wib": days.year, "month_wib": days.month,
                           "iso_weekday": days.dayofweek + 1, "is_weekend": days.dayofweek >= 5})
     blocks = ["00–05", "06–11", "12–17", "18–23"]
     clock = pd.DataFrame({"hour_wib": range(24), "hour_block": [blocks[h // 6] for h in range(24)]})
-    facts = data.drop(columns=["city", "status_administratif", "region", "time", "month_wib",
-                               "weather_label", "rain_intensity_category"])
-    facts["date_wib"] = hours.dt.date
+    rain = pd.Series(RAIN_LABELS, name="rain_intensity_category").rename_axis("rain_intensity_code")
     return {"dim_date": dates, "dim_hour": clock, "dim_location": locations, "dim_weather": CODES,
-            "dim_rain": rain.reset_index(), FACT: facts}
+            "dim_rain": rain.reset_index()}
 
 
-def copy_table(db, name, frame):
+def copy_table(db, name, frame, *, compact=False):
     """Stage validated columns in batches, then change only inserted or corrected records."""
     keys = KEYS[name]
     columns = ", ".join(frame.columns)
-    target = "dw." + name
+    target = "dw.fact_hourly_features" if compact and name == FACT else "dw." + name
     stage = "incoming_" + name
     db.execute(f"CREATE TEMP TABLE {stage} (LIKE {target}) ON COMMIT DROP")
+    update = ", ".join(f"{col}=EXCLUDED.{col}" for col in frame if col not in keys)
+    merge = f"""
+        INSERT INTO {target} AS dest ({columns}) SELECT {columns} FROM {stage}
+        ON CONFLICT ({', '.join(keys)}) DO UPDATE SET {update}
+        WHERE dest.* IS DISTINCT FROM EXCLUDED.*
+    """
+    changed = 0
     with db.conn.cursor() as cursor:
         for start in range(0, len(frame), 10000):
             buf = io.StringIO()
             frame.iloc[start:start+10000].to_csv(buf, index=False, header=False)
             buf.seek(0)
             cursor.copy_expert(f"COPY {stage} ({columns}) FROM STDIN WITH (FORMAT CSV)", buf)
-    update = ", ".join(f"{col}=EXCLUDED.{col}" for col in frame if col not in keys)
-    changed = db.execute(f"""
-        INSERT INTO {target} AS dest ({columns}) SELECT {columns} FROM {stage}
-        ON CONFLICT ({', '.join(keys)}) DO UPDATE SET {update}
-        WHERE dest.* IS DISTINCT FROM EXCLUDED.*
-    """).rowcount
+            if compact:
+                # Bound the transient storage footprint on the hosted database.
+                changed += db.execute(merge).rowcount
+                db.execute(f"TRUNCATE pg_temp.{stage}")
+    if not compact:
+        changed = db.execute(merge).rowcount
+    db.execute(f"DROP TABLE pg_temp.{stage}")
     count = db.scalar(f"SELECT count(*) FROM {target}")
     if count != len(frame):
         raise ValueError(f"Unexpected {target} row count. Use the full period or a separate database")
@@ -124,6 +138,8 @@ def load_warehouse(db, result, metadata, *, output_dir=ROOT):
                             table_name=name, transform_rows=len(tables[name]), rows_after=None, rows_changed=0,
                             started_at=None, duration_s=0.0, status="SKIPPED", error_type=None))
     with db.transaction():
+        if db.scalar("SELECT to_regclass('meta.analytical_publications') IS NOT NULL"):
+            raise ValueError("Run the standalone warehouse in a separate database")
         db.execute((SQL / "ddl_etl.sql").read_text(encoding="utf-8"))
     try:
         with db.transaction():

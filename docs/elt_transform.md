@@ -1,5 +1,7 @@
 # Analisis hujan dengan ELT di PostgreSQL
 
+Bagian ini menjelaskan eksperimen mandiri dengan salinan mentah lengkap. [Versi Supabase](supabase_analytics.md) memakai kembali keluaran ELT operasional dan rumus SQL fitur yang sama dalam view privat.
+
 Pada riwayat 2024–2025, SQL menghasilkan **210.528 baris × 36 kolom** dan **288 ringkasan lokasi per bulan**. Seluruh [enam pemeriksaan akhir](../logs/examples/elt/validation.csv) lulus. [Perbandingan dengan ETL](../logs/examples/elt/comparison.json) menemukan nol kunci hilang dan nol jam dengan nilai berbeda.
 
 ## Menjalankan analisis

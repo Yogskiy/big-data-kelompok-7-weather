@@ -56,6 +56,8 @@ def statements():
         return limits + f" OR ARRAY[{numeric}] && ARRAY['NaN','Infinity','-Infinity']::float8[]"
 
     values = {
+        "fences_sql": (SQL / "fences.sql").read_text(encoding="utf-8"),
+        "candidate_sql": (SQL / "candidate.sql").read_text(encoding="utf-8"),
         "csv_fields": ", ".join("r." + col for col in RAW),
         "api_fields": ", ".join("h." + col for col in ["time", *HOURLY]),
         "api_columns": ", ".join(["time", *HOURLY]),
@@ -80,6 +82,8 @@ def initialize(db):
     if not db.postgres:
         raise ValueError("The ELT analysis requires PostgreSQL")
     with db.transaction():
+        if db.scalar("SELECT to_regclass('meta.analytical_publications') IS NOT NULL"):
+            raise ValueError("Run the standalone ELT analysis in a separate database")
         db.execute((SCRIPTS / "00_storage.sql").read_text(encoding="utf-8"))
 
 

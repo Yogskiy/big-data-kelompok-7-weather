@@ -1,5 +1,7 @@
 # Kamus data warehouse ETL
 
+Di [Supabase](supabase_analytics.md), `dw.fact_weather_hourly` adalah view dengan kolom fakta yang dijelaskan di bawah. Tabel fisik `dw.fact_hourly_features` menyimpan kelima kunci asing, penanda pencilan, dua kolom normalisasi, akumulasi hujan, perubahan tekanan dan selisih titik embun. Kolom lainnya berasal dari tabel bersih ETL atau dimensi.
+
 [ERD dan cara menjalankan](warehouse.md) · [DDL PostgreSQL](../sql/ddl_etl.sql) · [Sumber](sources.md) · [Rumus fitur](etl_transform.md)
 
 Contoh observasi berasal dari Bandung pada 1 Januari 2024 pukul 03.00 WIB. Semua kolom tabel bintang wajib terisi kecuali dua kolom riwayat yang dijelaskan di bawah. PK berarti kunci utama, FK berarti kunci asing. Nama tabel memakai skema `dw`, kecuali log dalam skema `meta`.

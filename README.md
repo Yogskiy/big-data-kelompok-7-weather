@@ -32,6 +32,12 @@ flowchart LR
 
 **ETL (Extract, Transform, Load)** memakai CSV dan API yang sama. Python membersihkan data secara lokal dengan pandas dan NumPy sebelum mengirim hasil ke `cuaca_jabar_etl_clean`.
 
+## Keluaran analisis di Supabase
+
+[Analisis harian](docs/supabase_analytics.md) menyediakan hasil ETL melalui `dw.weather_hourly` dan hasil ELT melalui `mart.elt_weather_features`. Keduanya memuat **36 kolom** untuk lokasi dan jam yang sama. Ringkasan bulanan tersedia di `mart.elt_weather_monthly`. Pilih satu jalur per analisis. Kedua tabel bersih operasional tetap berisi 26 kolom.
+
+Supabase menggunakan view privat dan menyimpan fitur tambahan ETL secara terpisah untuk menghemat ruang. Bagian notebook dan percobaan mandiri berikut memakai **database eksperimen tersendiri** untuk Load analitik dengan `WEATHER_ANALYSIS_DATABASE_URL`. Jangan gunakan URL Supabase operasional sebagai URL eksperimen.
+
 ## Google Colab
 
 | Notebook | Alur | Hasil |
@@ -190,7 +196,9 @@ Pada server lokal dengan database kosong, CLI membuat tabel saat pertama dijalan
 2. ETL membersihkan data di runner Python dan menulis ke `cuaca_jabar_etl_clean`. ELT menyimpan data mentah di `cuaca_jabar_elt_raw` lalu menjalankan SQL untuk memperbarui `cuaca_jabar_elt_clean`.
 3. Pemeriksaan `python compare.py --read-only --require-through YYYY-MM-DD` menggunakan tanggal batas yang sama. Ketiga tabel harus memiliki jumlah baris dan tanggal terakhir yang sama, minimal mencapai batas tersebut. Kedua tabel bersih dan kedua ringkasan kota harus cocok. Lihat jumlah baris, tanggal terakhir, dan status di ringkasan eksekusi.
 
-Untuk memeriksa Supabase tanpa menulis data, buka [Actions → Sync West Java weather](https://github.com/Yogskiy/big-data-kelompok-7-weather/actions/workflows/sinkronisasi-cuaca.yml), pilih **Run workflow** pada `main` dan biarkan `sync_now` tidak dicentang. Mode ini setara dengan `python compare.py --read-only --sync-status`. Nilai `match` membandingkan periode bersama, sedangkan `synchronized` juga memeriksa cakupan ketiga tabel.
+4. Setelah data operasional cocok, `python -m src.analytics --publish` memperbarui dimensi dan fitur ETL, memeriksa hasil ELT dan membandingkan seluruh 36 kolom sebelum commit. Lihat [langkah, log, dan pemulihan](docs/supabase_analytics.md).
+
+Untuk memeriksa Supabase tanpa menulis data, buka [Actions → Sync West Java weather](https://github.com/Yogskiy/big-data-kelompok-7-weather/actions/workflows/sinkronisasi-cuaca.yml), pilih **Run workflow** pada `main` dan kosongkan kedua kotak. Mode ini memeriksa cakupan ketiga tabel, kesamaan hasil operasional dan kedua keluaran analisis. Gunakan `analytics_only` untuk memperbarui analisis dari tabel bersih yang sudah sesuai tanpa permintaan API.
 
 Centang `sync_now` untuk memperbarui kedua jalur secara manual. Biarkan kedua tanggal kosong untuk melanjutkan dari data terakhir. Jika ada perbedaan di luar tiga hari terakhir, isi `from_date` dan `through` untuk mengambil ulang rentang API tersebut pada kedua jalur. Jika proses terputus, batch yang selesai tetap tersimpan. Periksa log dan ulangi setelah penyebabnya teratasi.
 

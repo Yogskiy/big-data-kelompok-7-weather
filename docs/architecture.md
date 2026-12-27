@@ -30,6 +30,10 @@ Untuk analisis hujan dengan 36 kolom, [ETL](etl_transform.md) menghitung fitur d
 
 [Load analitik ETL](warehouse.md) menerima 36 kolom hasil pandas dan membentuk satu tabel fakta beserta lima dimensi pada skema `dw`. View `dw.weather_hourly` mengembalikan urutan kolom asli untuk verifikasi. [Kueri analitik](warehouse_queries.md) menguji keterhubungan dimensi dan mengukur pola hujan. Warehouse serta hasil analisis ELT di skema `mart` memakai database analisis terpisah dari sinkronisasi harian.
 
+## Analisis di Supabase
+
+[Publikasi harian](supabase_analytics.md) memakai kembali nilai dari kedua tabel bersih. ETL menghitung fitur di Python dan menyimpan hasil tambahan pada `dw.fact_hourly_features`. ELT menghitung fitur dalam view PostgreSQL dari tabel bersih ELT. View `dw.weather_hourly` dan `mart.elt_weather_features` menyediakan 36 kolom yang dibandingkan sebelum transaksi analisis selesai.
+
 ## Objek di skema public Supabase
 
 | Nama | Jenis | Isi |
