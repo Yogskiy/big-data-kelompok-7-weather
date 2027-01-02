@@ -243,7 +243,7 @@ export const JabarRainMap = forwardRef<JabarRainMapHandle, JabarRainMapProps>(
         closeButton: false,
         closeOnClick: false,
         offset: 12,
-        className: "jabar-editorial-popup",
+        className: "sunda-editorial-popup",
       });
       popupRef.current = popup;
 

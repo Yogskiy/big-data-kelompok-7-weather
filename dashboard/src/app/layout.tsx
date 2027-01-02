@@ -20,11 +20,11 @@ const inter = Inter({
 
 export const metadata: Metadata = {
   title: {
-    default: "Jabar Weather Intelligence — Pola hujan Jawa Barat",
-    template: "Jabar Weather Intelligence — %s",
+    default: "Sunda Intelligence — Pola hujan Jawa Barat",
+    template: "Sunda Intelligence — %s",
   },
   description:
-    "Dashboard analitik pola cuaca dan curah hujan per jam di 12 kota/kabupaten Jawa Barat (Kelompok 7 Big Data).",
+    "Sunda Intelligence — Dashboard analitik pola cuaca dan curah hujan per jam di 12 kota/kabupaten Jawa Barat (Kelompok 7 Big Data).",
 };
 
 export default function RootLayout({

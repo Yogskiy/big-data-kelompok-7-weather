@@ -1,4 +1,4 @@
-# Jabar Weather Intelligence — Dashboard
+# Sunda Intelligence (`sunda-intelligence`) — Dashboard
 
 Aplikasi web analitik pola cuaca dan curah hujan per jam di **12 kota & kabupaten Jawa Barat** (Big Data Kelompok 7). Dibangun dengan gaya visual **Minimalist Editorial** (`DESIGN.md`) menggunakan **Next.js App Router**, **TypeScript**, **Tailwind CSS v4**, **Apache ECharts**, **MapLibre GL JS**, **TanStack Query**, **TanStack Table v9**, dan **Supabase PostgreSQL**.
 

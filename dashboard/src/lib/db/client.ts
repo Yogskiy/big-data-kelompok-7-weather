@@ -2,7 +2,7 @@ import "server-only";
 import postgres, { type Sql } from "postgres";
 
 declare global {
-  var __jabarWeatherSql: Sql | undefined;
+  var __sundaIntelligenceSql: Sql | undefined;
 }
 
 export class DatabaseNotConfiguredError extends Error {
@@ -28,9 +28,9 @@ export function getSql(): Sql {
     throw new DatabaseNotConfiguredError();
   }
 
-  if (!globalThis.__jabarWeatherSql) {
+  if (!globalThis.__sundaIntelligenceSql) {
     const queryTimeoutMs = Number(process.env.DB_QUERY_TIMEOUT_MS ?? 15000);
-    globalThis.__jabarWeatherSql = postgres(url, {
+    globalThis.__sundaIntelligenceSql = postgres(url, {
       max: 5,
       idle_timeout: 20,
       connect_timeout: 10,
@@ -42,5 +42,5 @@ export function getSql(): Sql {
     });
   }
 
-  return globalThis.__jabarWeatherSql;
+  return globalThis.__sundaIntelligenceSql;
 }

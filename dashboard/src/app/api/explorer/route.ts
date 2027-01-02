@@ -71,7 +71,7 @@ export async function GET(request: Request) {
         queryParams.city === "all"
           ? "semua-wilayah"
           : queryParams.city.toLowerCase();
-      const filename = `cuaca-jabar-${citySlug}-${queryParams.startDate}_${queryParams.endDate}.csv`;
+      const filename = `sunda-intelligence-${citySlug}-${queryParams.startDate}_${queryParams.endDate}.csv`;
       return new NextResponse(csv, {
         status: 200,
         headers: {

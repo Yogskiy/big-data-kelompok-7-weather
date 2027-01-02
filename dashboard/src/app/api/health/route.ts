@@ -6,6 +6,7 @@ export async function GET() {
   if (!isDatabaseConfigured()) {
     return NextResponse.json(
       {
+        service: "sunda-intelligence",
         status: "unconfigured",
         database: false,
         message:
@@ -27,6 +28,7 @@ export async function GET() {
     const row = rows[0];
     return NextResponse.json(
       {
+        service: "sunda-intelligence",
         status: "ok",
         database: true,
         silverRows: Number(row?.silver_count ?? 0),
@@ -39,6 +41,7 @@ export async function GET() {
       error instanceof Error ? error.message : "Koneksi PostgreSQL gagal";
     return NextResponse.json(
       {
+        service: "sunda-intelligence",
         status: "error",
         database: false,
         message,

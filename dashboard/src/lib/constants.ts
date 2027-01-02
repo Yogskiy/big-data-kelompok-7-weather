@@ -29,7 +29,8 @@ export const DEFAULT_DATE_RANGE = {
 } as const;
 
 export const APP_META = {
-  productName: "Jabar Weather Intelligence",
+  projectSlug: "sunda-intelligence",
+  productName: "Sunda Intelligence",
   defaultSubtitle: "Open-Meteo · 210.528 observasi · 12 wilayah · WIB",
   timezone: "Asia/Jakarta",
   timezoneLabel: "WIB",

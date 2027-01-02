@@ -1,7 +1,7 @@
 @import "tailwindcss";
 
 :root {
-  /* Jabar Weather Intelligence — Minimalist Editorial (DESIGN.md) */
+  /* Sunda Intelligence — Minimalist Editorial (DESIGN.md) */
   --surface: #fbfbf7;
   --on-surface: #112d2a;
   --primary: #112d2a;
@@ -133,14 +133,14 @@
   font-variant-numeric: tabular-nums;
 }
 
-.jabar-editorial-popup .maplibregl-popup-content {
+.sunda-editorial-popup .maplibregl-popup-content {
   background: transparent;
   padding: 0;
   box-shadow: none;
   border-radius: 2px;
 }
 
-.jabar-editorial-popup .maplibregl-popup-tip {
+.sunda-editorial-popup .maplibregl-popup-tip {
   border-top-color: #112d2a;
   border-bottom-color: #112d2a;
 }
