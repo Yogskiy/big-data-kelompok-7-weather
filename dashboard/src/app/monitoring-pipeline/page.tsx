@@ -1,22 +1,32 @@
 import type { Metadata } from "next";
-import { RouteFoundationView } from "@/components/editorial/route-foundation-view";
+import { Suspense } from "react";
+import { connection } from "next/server";
+import { getPipelineData } from "@/lib/db/queries/pipeline";
+import { MonitoringClient } from "@/components/pipeline/monitoring-client";
+import { ChartSkeleton, KpiRowSkeleton } from "@/components/ui/data-states";
 
 export const metadata: Metadata = {
   title: "Monitoring pipeline",
 };
 
+async function MonitoringDataBoundary() {
+  await connection();
+  const initialData = await getPipelineData();
+  return <MonitoringClient initialData={initialData} />;
+}
+
 export default function MonitoringPipelinePage() {
   return (
-    <RouteFoundationView
-      screenCode="11"
-      title="Monitoring pipeline"
-      subtitle="Status sinkronisasi & kualitas data · Bronze, Silver, Gold · WIB"
-      summary="Memantau kelengkapan baris per lapisan storage Supabase, cakupan tanggal terbaru, nilai hilang, serta riwayat publikasi dari GitHub Actions."
-      plannedBlocks={[
-        "Ringkasan kesehatan koneksi database (/api/health) dan jumlah baris Bronze / Silver / Gold",
-        "Kelengkapan cakupan jam per kota (deteksi jam hilang vs nilai curah hujan nol)",
-        "Log sinkronisasi inkremental harian GitHub Actions dan pertumbuhan dataset",
-      ]}
-    />
+    <Suspense
+      fallback={
+        <div className="flex flex-col gap-5 py-2">
+          <div className="h-10 w-64 bg-surface-tinted rounded-sm animate-pulse" />
+          <KpiRowSkeleton />
+          <ChartSkeleton heightClass="h-[230px]" />
+        </div>
+      }
+    >
+      <MonitoringDataBoundary />
+    </Suspense>
   );
 }
