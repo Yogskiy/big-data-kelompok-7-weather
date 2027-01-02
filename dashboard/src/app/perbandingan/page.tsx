@@ -1,23 +1,36 @@
 import type { Metadata } from "next";
-import { APP_META } from "@/lib/constants";
-import { RouteFoundationView } from "@/components/editorial/route-foundation-view";
+import { Suspense } from "react";
+import { connection } from "next/server";
+import { DEFAULT_DATE_RANGE } from "@/lib/constants";
+import { getComparisonData } from "@/lib/db/queries/comparison";
+import { PerbandinganClient } from "@/components/comparison/perbandingan-client";
+import { ChartSkeleton } from "@/components/ui/data-states";
 
 export const metadata: Metadata = {
   title: "Perbandingan wilayah",
 };
 
+async function PerbandinganDataBoundary() {
+  await connection();
+  const initialData = await getComparisonData({
+    startDate: DEFAULT_DATE_RANGE.startDate,
+    endDate: DEFAULT_DATE_RANGE.endDate,
+  });
+
+  return <PerbandinganClient initialData={initialData} />;
+}
+
 export default function PerbandinganPage() {
   return (
-    <RouteFoundationView
-      screenCode="07"
-      title="Perbandingan wilayah"
-      subtitle={APP_META.defaultSubtitle}
-      summary="Membandingkan dua hingga beberapa kota/kabupaten Jawa Barat secara berdampingan pada grafik metrik cuaca dan matriks statistik lengkap."
-      plannedBlocks={[
-        "Pemilih multi-wilayah untuk membandingkan pola jam dan bulanan secara langsung",
-        "Grafik batang & garis perbandingan frekuensi hujan, curah hujan total, suhu rata-rata, dan kelembapan",
-        "Matriks statistik ringkas seluruh wilayah (TanStack Table) dengan pengurutan kolom",
-      ]}
-    />
+    <Suspense
+      fallback={
+        <div className="flex flex-col gap-5 py-2">
+          <div className="h-10 w-64 bg-surface-tinted rounded-sm animate-pulse" />
+          <ChartSkeleton heightClass="h-[320px]" />
+        </div>
+      }
+    >
+      <PerbandinganDataBoundary />
+    </Suspense>
   );
 }

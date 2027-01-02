@@ -62,7 +62,7 @@ export function CombinedMonthlyChart({
       grid: {
         left: 44,
         right: 18,
-        top: 32,
+        top: 40,
         bottom: 28,
         containLabel: false,
       },
@@ -161,6 +161,12 @@ export function CombinedMonthlyChart({
                   show: true,
                   position: "top",
                   distance: 10,
+                  align:
+                    wettestMonth === 1
+                      ? "left"
+                      : wettestMonth === 12
+                        ? "right"
+                        : "center",
                   formatter: wetLabel,
                   color: "#112D2A",
                   fontFamily: "Inter, system-ui, sans-serif",
@@ -182,6 +188,12 @@ export function CombinedMonthlyChart({
                   show: true,
                   position: "bottom",
                   distance: 10,
+                  align:
+                    driestMonth === 1
+                      ? "left"
+                      : driestMonth === 12
+                        ? "right"
+                        : "center",
                   formatter: dryLabel,
                   color: "#CE502E",
                   fontFamily: "Inter, system-ui, sans-serif",

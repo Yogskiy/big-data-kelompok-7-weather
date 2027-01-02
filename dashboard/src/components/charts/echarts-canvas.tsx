@@ -46,21 +46,41 @@ export function EChartsCanvas({
     const chart = echarts.init(el, undefined, { renderer: "canvas" });
     instanceRef.current = chart;
 
+    let rafId: number | null = null;
     const observer = new ResizeObserver(() => {
-      chart.resize();
+      if (rafId !== null) cancelAnimationFrame(rafId);
+      rafId = requestAnimationFrame(() => {
+        rafId = null;
+        if (
+          !chart.isDisposed() &&
+          el.isConnected &&
+          el.clientWidth > 0 &&
+          el.clientHeight > 0
+        ) {
+          chart.resize();
+        }
+      });
     });
     observer.observe(el);
 
     return () => {
+      if (rafId !== null) cancelAnimationFrame(rafId);
       observer.disconnect();
-      chart.dispose();
+      if (!chart.isDisposed()) {
+        try {
+          chart.getZr().animation.stop();
+        } catch {
+          // ignore if zr is already torn down
+        }
+        chart.dispose();
+      }
       instanceRef.current = null;
     };
   }, []);
 
   useEffect(() => {
     const chart = instanceRef.current;
-    if (!chart) return;
+    if (!chart || chart.isDisposed()) return;
     chart.setOption(option, { notMerge: true });
   }, [option]);
 

@@ -1,23 +1,38 @@
 import type { Metadata } from "next";
-import { APP_META } from "@/lib/constants";
-import { RouteFoundationView } from "@/components/editorial/route-foundation-view";
+import { Suspense } from "react";
+import { connection } from "next/server";
+import { DEFAULT_DATE_RANGE } from "@/lib/constants";
+import { getRainfallData } from "@/lib/db/queries/rainfall";
+import { AnalisisHujanClient } from "@/components/rainfall/analisis-hujan-client";
+import { ChartSkeleton, KpiRowSkeleton } from "@/components/ui/data-states";
 
 export const metadata: Metadata = {
   title: "Analisis hujan",
 };
 
+async function AnalisisHujanDataBoundary() {
+  await connection();
+  const initialData = await getRainfallData({
+    city: "all",
+    startDate: DEFAULT_DATE_RANGE.startDate,
+    endDate: DEFAULT_DATE_RANGE.endDate,
+  });
+
+  return <AnalisisHujanClient initialData={initialData} />;
+}
+
 export default function AnalisisHujanPage() {
   return (
-    <RouteFoundationView
-      screenCode="06"
-      title="Analisis hujan"
-      subtitle={APP_META.defaultSubtitle}
-      summary="Membedah distribusi kategori intensitas hujan, kejadian hujan ekstrem di atas 10 mm/jam, serta probabilitas hujan berlanjut (persistence) satu jam berikutnya."
-      plannedBlocks={[
-        "Distribusi kategori intensitas hujan (Tidak Hujan, Ringan, Sedang, Lebat, Sangat Lebat)",
-        "Daftar kejadian hujan ekstrem tertinggi per wilayah lengkap dengan waktu kejadian (WIB)",
-        "Analisis rain persistence (pasangan jam berurutan per wilayah) dan distribusi curah hujan per jam",
-      ]}
-    />
+    <Suspense
+      fallback={
+        <div className="flex flex-col gap-5 py-2">
+          <div className="h-10 w-64 bg-surface-tinted rounded-sm animate-pulse" />
+          <KpiRowSkeleton />
+          <ChartSkeleton heightClass="h-[260px]" />
+        </div>
+      }
+    >
+      <AnalisisHujanDataBoundary />
+    </Suspense>
   );
 }

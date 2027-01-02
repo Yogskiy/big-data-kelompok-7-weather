@@ -123,6 +123,8 @@ export const JabarRainMap = forwardRef<JabarRainMapHandle, JabarRainMapProps>(
       const container = containerRef.current;
       if (!container) return;
 
+      maplibregl.setWorkerUrl("/maplibre-gl-worker.js");
+
       let map: maplibregl.Map;
       try {
         map = new maplibregl.Map({
@@ -284,19 +286,43 @@ export const JabarRainMap = forwardRef<JabarRainMapHandle, JabarRainMapProps>(
         map.on("click", layerId, handleClick);
       }
 
+      let hasUserMoved = false;
+      const markMoved = () => {
+        hasUserMoved = true;
+      };
+      map.on("dragstart", markMoved);
+      map.on("zoomstart", (ev) => {
+        if (ev.originalEvent) hasUserMoved = true;
+      });
+
       map.on("load", () => {
+        map.resize();
         map.fitBounds(JABAR_BOUNDS, {
           padding: { top: 24, bottom: 34, left: 20, right: 20 },
           duration: 0,
         });
       });
 
+      let rafId: number | null = null;
       const observer = new ResizeObserver(() => {
-        map.resize();
+        if (rafId !== null) cancelAnimationFrame(rafId);
+        rafId = requestAnimationFrame(() => {
+          rafId = null;
+          if (container.isConnected && container.clientWidth > 0) {
+            map.resize();
+            if (!hasUserMoved && map.isStyleLoaded()) {
+              map.fitBounds(JABAR_BOUNDS, {
+                padding: { top: 24, bottom: 34, left: 20, right: 20 },
+                duration: 0,
+              });
+            }
+          }
+        });
       });
       observer.observe(container);
 
       return () => {
+        if (rafId !== null) cancelAnimationFrame(rafId);
         observer.disconnect();
         popup.remove();
         map.remove();
