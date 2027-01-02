@@ -1,23 +1,36 @@
 import type { Metadata } from "next";
-import { APP_META } from "@/lib/constants";
-import { RouteFoundationView } from "@/components/editorial/route-foundation-view";
+import { Suspense } from "react";
+import { connection } from "next/server";
+import { DEFAULT_DATE_RANGE } from "@/lib/constants";
+import { getMapData } from "@/lib/db/queries/map";
+import { PetaCuacaClient } from "@/components/map/peta-cuaca-client";
+import { ChartSkeleton } from "@/components/ui/data-states";
 
 export const metadata: Metadata = {
   title: "Peta sebaran hujan",
 };
 
+async function PetaCuacaDataBoundary() {
+  await connection();
+  const initialData = await getMapData({
+    startDate: DEFAULT_DATE_RANGE.startDate,
+    endDate: DEFAULT_DATE_RANGE.endDate,
+  });
+
+  return <PetaCuacaClient initialData={initialData} />;
+}
+
 export default function PetaCuacaPage() {
   return (
-    <RouteFoundationView
-      screenCode="04"
-      title="Peta sebaran hujan"
-      subtitle={APP_META.defaultSubtitle}
-      summary="Menampilkan peta interaktif MapLibre GL JS untuk 12 kota/kabupaten Jawa Barat yang tersinkronisasi dengan tabel peringkat wilayah dan panel ringkasan lokasi terpilih."
-      plannedBlocks={[
-        "Peta interaktif MapLibre GL JS + GeoJSON Jawa Barat dengan 12 titik pengamatan Open-Meteo",
-        "Peringkat lengkap 12 kota/kabupaten berdasarkan frekuensi hujan, curah hujan total, dan jam hujan lebat",
-        "Kartu detail wilayah terpilih (elevasi, koordinat, suhu rata-rata, VPD, dan intensitas maksimum)",
-      ]}
-    />
+    <Suspense
+      fallback={
+        <div className="flex flex-col gap-5 py-2">
+          <div className="h-10 w-64 bg-surface-tinted rounded-sm animate-pulse" />
+          <ChartSkeleton heightClass="h-[440px]" />
+        </div>
+      }
+    >
+      <PetaCuacaDataBoundary />
+    </Suspense>
   );
 }

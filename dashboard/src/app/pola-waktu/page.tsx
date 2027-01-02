@@ -1,23 +1,39 @@
 import type { Metadata } from "next";
-import { APP_META } from "@/lib/constants";
-import { RouteFoundationView } from "@/components/editorial/route-foundation-view";
+import { Suspense } from "react";
+import { connection } from "next/server";
+import { DEFAULT_DATE_RANGE } from "@/lib/constants";
+import { getTemporalData } from "@/lib/db/queries/temporal";
+import { PolaWaktuClient } from "@/components/temporal/pola-waktu-client";
+import { ChartSkeleton, KpiRowSkeleton } from "@/components/ui/data-states";
 
 export const metadata: Metadata = {
   title: "Pola waktu hujan",
 };
 
+async function PolaWaktuDataBoundary() {
+  await connection();
+  const initialData = await getTemporalData({
+    city: "all",
+    startDate: DEFAULT_DATE_RANGE.startDate,
+    endDate: DEFAULT_DATE_RANGE.endDate,
+    hourBand: "all",
+  });
+
+  return <PolaWaktuClient initialData={initialData} />;
+}
+
 export default function PolaWaktuPage() {
   return (
-    <RouteFoundationView
-      screenCode="05"
-      title="Pola waktu hujan"
-      subtitle={APP_META.defaultSubtitle}
-      summary="Menganalisis pola temporal hujan per jam dan per bulan dalam zona waktu WIB untuk membantu perencanaan kegiatan luar ruang."
-      plannedBlocks={[
-        "Heatmap 24 jam × 12 bulan (Apache ECharts) untuk identifikasi jendela waktu kering vs puncak hujan",
-        "Kurva perbandingan siklus diurnal antarwilayah dan perbandingan musiman 2024 vs 2025",
-        "Rekomendasi jendela waktu luar ruang berbasis probabilitas historis per jam (WIB)",
-      ]}
-    />
+    <Suspense
+      fallback={
+        <div className="flex flex-col gap-5 py-2">
+          <div className="h-10 w-64 bg-surface-tinted rounded-sm animate-pulse" />
+          <KpiRowSkeleton />
+          <ChartSkeleton heightClass="h-[220px]" />
+        </div>
+      }
+    >
+      <PolaWaktuDataBoundary />
+    </Suspense>
   );
 }
