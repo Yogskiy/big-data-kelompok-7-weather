@@ -116,7 +116,7 @@ async function querySupabaseComparison(
           vapour_pressure_deficit,
           LAG(precipitation) OVER (PARTITION BY city ORDER BY time::timestamp) AS prev_p,
           LAG(time::timestamp) OVER (PARTITION BY city ORDER BY time::timestamp) AS prev_ts
-        FROM public.cuaca_jabar_silver_clean
+        FROM public.cuaca_jabar_elt_clean
         WHERE time::timestamp >= ${startTs}::timestamp
           AND time::timestamp <= ${endTs}::timestamp
       )
@@ -145,7 +145,7 @@ async function querySupabaseComparison(
         EXTRACT(HOUR FROM time::timestamp)::int AS hour,
         COUNT(*)::text AS total,
         COALESCE(SUM(CASE WHEN precipitation > 0 THEN 1 ELSE 0 END), 0)::text AS rain_hours
-      FROM public.cuaca_jabar_silver_clean
+      FROM public.cuaca_jabar_elt_clean
       WHERE time::timestamp >= ${startTs}::timestamp
         AND time::timestamp <= ${endTs}::timestamp
       GROUP BY city, 2

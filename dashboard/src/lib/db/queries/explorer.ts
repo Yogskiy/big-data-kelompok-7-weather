@@ -154,7 +154,7 @@ async function querySupabaseExplorer(
   const [countRows, dataRows] = await Promise.all([
     sql<{ total: string }[]>`
       SELECT COUNT(*)::text AS total
-      FROM public.cuaca_jabar_silver_clean
+      FROM public.cuaca_jabar_elt_clean
       WHERE time::timestamp >= ${startTs}::timestamp
         AND time::timestamp <= ${endTs}::timestamp
         ${cityClause}
@@ -194,7 +194,7 @@ async function querySupabaseExplorer(
         weather_code::int AS weather_code,
         weather_label,
         rain_intensity_category AS rain_cat
-      FROM public.cuaca_jabar_silver_clean
+      FROM public.cuaca_jabar_elt_clean
       WHERE time::timestamp >= ${startTs}::timestamp
         AND time::timestamp <= ${endTs}::timestamp
         ${cityClause}

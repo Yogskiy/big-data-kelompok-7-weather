@@ -67,4 +67,4 @@ Buka `http://localhost:3000`.
 4. Tambahkan **Environment Variable** di *Project Settings → Environment Variables*:
    - `DATABASE_URL` = *Connection Pooler URI Supabase PostgreSQL* (`?sslmode=require`)
    - `DB_QUERY_TIMEOUT_MS` = `15000` *(opsional)*
-5. Klik **Deploy**. Region fungsi serverless telah disetel ke `sin1` (Singapura) pada `vercel.json` agar latensi ke Supabase Asia Tenggara tetap rendah.
+5. Klik **Deploy**. Region fungsi serverless telah disetel ke `hnd1` (Tokyo) pada `vercel.json` agar seruang dengan database Supabase (`aws-1-ap-northeast-1`) sehingga latensi kueri ke `public.cuaca_jabar_elt_clean` tetap rendah.

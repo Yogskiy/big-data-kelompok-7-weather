@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import Link from "next/link";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { ArrowRight, Calendar, Check, ChevronDown, MapPin } from "lucide-react";
-import { KOTA_JABAR } from "@/lib/constants";
+import { DATE_PRESETS, KOTA_JABAR } from "@/lib/constants";
 import type { OverviewResponse } from "@/lib/types/overview";
 import {
   cn,
@@ -35,34 +35,6 @@ import {
   ErrorDataState,
   KpiRowSkeleton,
 } from "@/components/ui/data-states";
-
-interface DatePreset {
-  id: string;
-  label: string;
-  startDate: string;
-  endDate: string;
-}
-
-const DATE_PRESETS: readonly DatePreset[] = [
-  {
-    id: "2024-2025",
-    label: "1 Jan 2024 – 31 Des 2025",
-    startDate: "2024-01-01",
-    endDate: "2025-12-31",
-  },
-  {
-    id: "2024",
-    label: "1 Jan 2024 – 31 Des 2024",
-    startDate: "2024-01-01",
-    endDate: "2024-12-31",
-  },
-  {
-    id: "2025",
-    label: "1 Jan 2025 – 31 Des 2025",
-    startDate: "2025-01-01",
-    endDate: "2025-12-31",
-  },
-] as const;
 
 const MONTHS_SHORT_ID = [
   "Jan",

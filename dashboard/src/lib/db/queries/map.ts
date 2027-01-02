@@ -129,7 +129,7 @@ async function querySupabaseMap(
       COALESCE(ROUND(AVG(temperature_2m)::numeric, 2), 0)::text AS avg_temp,
       COALESCE(ROUND(AVG(relative_humidity_2m)::numeric, 1), 0)::text AS avg_hum,
       COALESCE(ROUND(AVG(vapour_pressure_deficit)::numeric, 2), 0)::text AS avg_vpd
-    FROM public.cuaca_jabar_silver_clean
+    FROM public.cuaca_jabar_elt_clean
     WHERE time::timestamp >= ${startTs}::timestamp
       AND time::timestamp <= ${endTs}::timestamp
     GROUP BY city

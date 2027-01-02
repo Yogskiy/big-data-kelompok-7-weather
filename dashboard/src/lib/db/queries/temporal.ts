@@ -250,7 +250,7 @@ async function querySupabaseTemporal(
       COUNT(*)::text AS total,
       COALESCE(SUM(CASE WHEN precipitation > 0 THEN 1 ELSE 0 END), 0)::text AS rain_hours,
       COALESCE(ROUND(SUM(precipitation)::numeric, 2), 0)::text AS sum_precip
-    FROM public.cuaca_jabar_silver_clean
+    FROM public.cuaca_jabar_elt_clean
     WHERE time::timestamp >= ${startTs}::timestamp
       AND time::timestamp <= ${endTs}::timestamp
       ${cityFilter}

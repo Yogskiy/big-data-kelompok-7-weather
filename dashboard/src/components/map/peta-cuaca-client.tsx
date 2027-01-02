@@ -3,7 +3,7 @@
 import { useMemo, useRef, useState } from "react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { Calendar, Check, ChevronDown, MapPin, Minus, Plus } from "lucide-react";
-import { KOTA_JABAR } from "@/lib/constants";
+import { DATE_PRESETS, KOTA_JABAR } from "@/lib/constants";
 import type { CityDetailMetrics, MapResponse } from "@/lib/types/map";
 import { cn, formatMmId, formatNumberId, formatPercentId } from "@/lib/utils";
 import { EditorialPageHeader } from "@/components/layout/editorial-page-header";
@@ -26,12 +26,6 @@ import {
 } from "@/components/ui/data-states";
 
 type RankMetric = "rainFrequencyPct" | "totalPrecipMm" | "heavyRainHours";
-
-const DATE_PRESETS = [
-  { id: "2024-2025", label: "1 Jan 2024 – 31 Des 2025", startDate: "2024-01-01", endDate: "2025-12-31" },
-  { id: "2024", label: "1 Jan 2024 – 31 Des 2024", startDate: "2024-01-01", endDate: "2024-12-31" },
-  { id: "2025", label: "1 Jan 2025 – 31 Des 2025", startDate: "2025-01-01", endDate: "2025-12-31" },
-] as const;
 
 const METRIC_LABELS: Record<RankMetric, { label: string; short: string }> = {
   rainFrequencyPct: { label: "Frekuensi hujan", short: "Frekuensi" },

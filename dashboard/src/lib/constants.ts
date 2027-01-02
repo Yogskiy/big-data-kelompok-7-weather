@@ -28,6 +28,46 @@ export const DEFAULT_DATE_RANGE = {
   label: "1 Jan 2024 – 31 Des 2025",
 } as const;
 
+export interface DatePresetOption {
+  id: string;
+  label: string;
+  startDate: string;
+  endDate: string;
+}
+
+export const DATE_PRESETS: readonly DatePresetOption[] = [
+  {
+    id: "2024-2025",
+    label: "1 Jan 2024 – 31 Des 2025",
+    startDate: "2024-01-01",
+    endDate: "2025-12-31",
+  },
+  {
+    id: "2024-2026",
+    label: "2024–2026 (Semua live)",
+    startDate: "2024-01-01",
+    endDate: "2026-12-31",
+  },
+  {
+    id: "2024",
+    label: "1 Jan 2024 – 31 Des 2024",
+    startDate: "2024-01-01",
+    endDate: "2024-12-31",
+  },
+  {
+    id: "2025",
+    label: "1 Jan 2025 – 31 Des 2025",
+    startDate: "2025-01-01",
+    endDate: "2025-12-31",
+  },
+  {
+    id: "2026",
+    label: "1 Jan 2026 – 31 Des 2026 (Live)",
+    startDate: "2026-01-01",
+    endDate: "2026-12-31",
+  },
+] as const;
+
 export const APP_META = {
   projectSlug: "sunda-intelligence",
   productName: "Sunda Intelligence",

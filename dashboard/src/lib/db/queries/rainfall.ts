@@ -130,7 +130,7 @@ async function querySupabaseRainfall(
           precipitation,
           LAG(precipitation) OVER (PARTITION BY city ORDER BY time::timestamp) AS prev_p,
           LAG(time::timestamp) OVER (PARTITION BY city ORDER BY time::timestamp) AS prev_ts
-        FROM public.cuaca_jabar_silver_clean
+        FROM public.cuaca_jabar_elt_clean
         WHERE time::timestamp >= ${startTs}::timestamp
           AND time::timestamp <= ${endTs}::timestamp
           ${cityFilter}
@@ -162,7 +162,7 @@ async function querySupabaseRainfall(
         ROUND(precipitation::numeric, 2)::text AS precip,
         weather_label,
         ROUND(temperature_2m::numeric, 1)::text AS temp_c
-      FROM public.cuaca_jabar_silver_clean
+      FROM public.cuaca_jabar_elt_clean
       WHERE time::timestamp >= ${startTs}::timestamp
         AND time::timestamp <= ${endTs}::timestamp
         ${cityFilter}
@@ -185,7 +185,7 @@ async function querySupabaseRainfall(
           precipitation,
           LAG(precipitation) OVER (PARTITION BY city ORDER BY time::timestamp) AS prev_p,
           LAG(time::timestamp) OVER (PARTITION BY city ORDER BY time::timestamp) AS prev_ts
-        FROM public.cuaca_jabar_silver_clean
+        FROM public.cuaca_jabar_elt_clean
         WHERE time::timestamp >= ${startTs}::timestamp
           AND time::timestamp <= ${endTs}::timestamp
       )

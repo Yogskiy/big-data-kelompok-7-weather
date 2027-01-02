@@ -15,7 +15,7 @@ import {
   MapPin,
   Search,
 } from "lucide-react";
-import { KOTA_JABAR } from "@/lib/constants";
+import { DATE_PRESETS, KOTA_JABAR } from "@/lib/constants";
 import type {
   ExplorerRainCategory,
   ExplorerResponse,
@@ -36,12 +36,6 @@ import {
   EmptyFilterState,
   ErrorDataState,
 } from "@/components/ui/data-states";
-
-const DATE_PRESETS = [
-  { id: "2024-2025", label: "1 Jan 2024 – 31 Des 2025", startDate: "2024-01-01", endDate: "2025-12-31" },
-  { id: "2024", label: "1 Jan 2024 – 31 Des 2024", startDate: "2024-01-01", endDate: "2024-12-31" },
-  { id: "2025", label: "1 Jan 2025 – 31 Des 2025", startDate: "2025-01-01", endDate: "2025-12-31" },
-] as const;
 
 const RAIN_CATEGORY_OPTIONS: readonly {
   id: ExplorerRainCategory;

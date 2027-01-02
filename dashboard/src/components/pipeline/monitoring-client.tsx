@@ -224,12 +224,12 @@ export function MonitoringClient({
 
           <div className="border-t border-outline pt-4 flex flex-col gap-2">
             <h3 className="font-headline text-[17.5px] font-medium text-on-surface">
-              Pemeriksaan lapisan Medallion ELT
+              Pemeriksaan lapisan Medallion ELT &amp; ETL
             </h3>
             <ul className="divide-y divide-outline border-y border-outline text-[13.5px]">
               <li className="py-2.5 flex items-center justify-between gap-3">
                 <span className="text-on-surface">
-                  Bronze Raw (<code className="text-[12px]">cuaca_jabar_bronze_raw</code>)
+                  ELT Raw (<code className="text-[12px]">cuaca_jabar_elt_raw</code>)
                 </span>
                 <span className="font-caption text-on-surface-muted tabular-nums">
                   {formatNumberId(parity.bronzeRows)} baris · 23 kolom utuh
@@ -237,15 +237,28 @@ export function MonitoringClient({
               </li>
               <li className="py-2.5 flex items-center justify-between gap-3">
                 <span className="text-on-surface">
-                  Silver Clean (<code className="text-[12px]">cuaca_jabar_silver_clean</code>)
+                  ELT Clean (<code className="text-[12px]">cuaca_jabar_elt_clean</code>)
                 </span>
                 <span className="font-caption text-on-surface-muted tabular-nums">
                   {formatNumberId(parity.silverRows)} baris · 26 kolom bersih
                 </span>
               </li>
+              {typeof parity.etlCleanRows === "number" ? (
+                <li className="py-2.5 flex items-center justify-between gap-3">
+                  <span className="text-on-surface">
+                    ETL Clean (<code className="text-[12px]">cuaca_jabar_etl_clean</code>)
+                  </span>
+                  <span className="font-caption text-on-surface-muted tabular-nums">
+                    {formatNumberId(parity.etlCleanRows)} baris · paritas{" "}
+                    {parity.etlCleanRows === parity.silverRows
+                      ? "100% setara"
+                      : `selisih ${formatNumberId(Math.abs(parity.etlCleanRows - parity.silverRows))}`}
+                  </span>
+                </li>
+              ) : null}
               <li className="py-2.5 flex items-center justify-between gap-3">
                 <span className="text-on-surface">
-                  Gold Summary (<code className="text-[12px]">cuaca_jabar_gold_city_summary</code>)
+                  City Summary View (<code className="text-[12px]">cuaca_jabar_elt_city_summary</code>)
                 </span>
                 <span className="font-caption text-on-surface-muted tabular-nums">
                   {formatNumberId(parity.goldRows)} baris agregat kota

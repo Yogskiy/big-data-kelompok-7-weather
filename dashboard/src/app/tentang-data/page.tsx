@@ -145,19 +145,19 @@ export default function TentangDataPage() {
               desc: "Mengambil 23 kolom cuaca per jam untuk 12 kota Jawa Barat via GitHub Actions harian (H−2).",
             },
             {
-              step: "02 · Bronze Raw",
-              title: "cuaca_jabar_bronze_raw",
+              step: "02 · ELT Raw",
+              title: "cuaca_jabar_elt_raw",
               desc: "Memuat seluruh baris mentah apa adanya ke Supabase PostgreSQL tanpa mengubah nilai NaN asli.",
             },
             {
-              step: "03 · Silver Clean",
-              title: "cuaca_jabar_silver_clean",
-              desc: "Transformasi in-database via SQL Window Functions: rekonsiliasi hujan, koreksi dew point, imputasi median, & label WMO.",
+              step: "03 · ELT & ETL Clean",
+              title: "cuaca_jabar_elt_clean",
+              desc: "Transformasi in-database via SQL Window Functions (setara dengan cuaca_jabar_etl_clean): rekonsiliasi hujan, koreksi dew point, imputasi median, & label WMO.",
             },
             {
-              step: "04 · Gold & Dashboard",
-              title: "Gold Summary + Next.js",
-              desc: "Agregat 12 wilayah dan REST API server-side Next.js untuk visualisasi ECharts, MapLibre, dan integrasi ML Wildan.",
+              step: "04 · Summary & Dashboard",
+              title: "City Summary View + Next.js",
+              desc: "View agregat cuaca_jabar_elt_city_summary dan REST API server-side Next.js untuk visualisasi ECharts, MapLibre, dan integrasi ML Wildan.",
             },
           ].map((stage) => (
             <div

@@ -29,6 +29,7 @@ export interface PipelineResponse {
     silverNullProb: number;
     silverMinTime: string | null;
     silverMaxTime: string | null;
+    etlCleanRows?: number;
     goldRows: number;
     rowDiffBronzeSilver: number;
     duplicateKeys: number;

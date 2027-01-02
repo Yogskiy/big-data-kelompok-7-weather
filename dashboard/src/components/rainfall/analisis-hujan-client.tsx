@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { Calendar, Check, ChevronDown, MapPin } from "lucide-react";
-import { KOTA_JABAR } from "@/lib/constants";
+import { DATE_PRESETS, KOTA_JABAR } from "@/lib/constants";
 import type { RainfallResponse } from "@/lib/types/rainfall";
 import { cn, formatMmId, formatNumberId, formatPercentId } from "@/lib/utils";
 import { EditorialPageHeader } from "@/components/layout/editorial-page-header";
@@ -22,12 +22,6 @@ import {
   ErrorDataState,
   KpiRowSkeleton,
 } from "@/components/ui/data-states";
-
-const DATE_PRESETS = [
-  { id: "2024-2025", label: "1 Jan 2024 – 31 Des 2025", startDate: "2024-01-01", endDate: "2025-12-31" },
-  { id: "2024", label: "1 Jan 2024 – 31 Des 2024", startDate: "2024-01-01", endDate: "2024-12-31" },
-  { id: "2025", label: "1 Jan 2025 – 31 Des 2025", startDate: "2025-01-01", endDate: "2025-12-31" },
-] as const;
 
 const MONTHS_SHORT_ID = [
   "Jan",

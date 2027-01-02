@@ -2,15 +2,18 @@ import { z } from "zod";
 import { KOTA_JABAR } from "@/lib/constants";
 
 /**
- * Nama tabel aktual pada Supabase PostgreSQL proyek Big Data Kelompok 7.
- * Sinkron dengan ELT_Pipeline.py & ELT_Incremental.py.
+ * Nama tabel & view aktual pada Supabase PostgreSQL proyek Big Data Kelompok 7.
+ * Sinkron dengan migrasi 001_transition.sql & 002_compact_analytics.sql pada branch main.
  */
 export const DB_TABLES = {
-  bronzeRaw: "public.cuaca_jabar_bronze_raw",
-  silverClean: "public.cuaca_jabar_silver_clean",
-  goldCitySummary: "public.cuaca_jabar_gold_city_summary",
+  eltRaw: "public.cuaca_jabar_elt_raw",
+  eltClean: "public.cuaca_jabar_elt_clean",
+  etlClean: "public.cuaca_jabar_etl_clean",
+  eltCitySummary: "public.cuaca_jabar_elt_city_summary",
+  etlCitySummary: "public.cuaca_jabar_etl_city_summary",
   refKota: "public.ref_metadata_kota_jabar",
   refWmo: "public.ref_wmo_weather_codes",
+  refMedians: "public.ref_precipitation_medians",
 } as const;
 
 export const ALLOWED_CITIES = KOTA_JABAR.map((item) => item.city);

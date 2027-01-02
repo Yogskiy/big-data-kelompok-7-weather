@@ -74,8 +74,15 @@ export async function getPipelineData(): Promise<PipelineResponse> {
   }
 
   const sql = getSql();
-  const [bronzeRows, silverRows, goldRows, dupRows, cityRows, dailyRows] =
-    await Promise.all([
+  const [
+    bronzeRows,
+    silverRows,
+    etlRows,
+    goldRows,
+    dupRows,
+    cityRows,
+    dailyRows,
+  ] = await Promise.all([
       sql<
         {
           cnt: string;
@@ -89,7 +96,7 @@ export async function getPipelineData(): Promise<PipelineResponse> {
           COALESCE(SUM(CASE WHEN precipitation_probability IS NULL THEN 1 ELSE 0 END), 0)::text AS null_prob,
           MIN(time)::text AS min_t,
           MAX(time)::text AS max_t
-        FROM public.cuaca_jabar_bronze_raw
+        FROM public.cuaca_jabar_elt_raw
       `,
       sql<
         {
@@ -104,15 +111,18 @@ export async function getPipelineData(): Promise<PipelineResponse> {
           COALESCE(SUM(CASE WHEN precipitation_probability IS NULL THEN 1 ELSE 0 END), 0)::text AS null_prob,
           TO_CHAR(MIN(time::timestamp), 'YYYY-MM-DD"T"HH24:MI') AS min_t,
           TO_CHAR(MAX(time::timestamp), 'YYYY-MM-DD"T"HH24:MI') AS max_t
-        FROM public.cuaca_jabar_silver_clean
+        FROM public.cuaca_jabar_elt_clean
       `,
       sql<{ cnt: string }[]>`
-        SELECT COUNT(*)::text AS cnt FROM public.cuaca_jabar_gold_city_summary
+        SELECT COUNT(*)::text AS cnt FROM public.cuaca_jabar_etl_clean
+      `,
+      sql<{ cnt: string }[]>`
+        SELECT COUNT(*)::text AS cnt FROM public.cuaca_jabar_elt_city_summary
       `,
       sql<{ dup_cnt: string }[]>`
         SELECT COUNT(*)::text AS dup_cnt FROM (
           SELECT city, time::timestamp
-          FROM public.cuaca_jabar_silver_clean
+          FROM public.cuaca_jabar_elt_clean
           GROUP BY 1, 2
           HAVING COUNT(*) > 1
         ) d
@@ -132,7 +142,7 @@ export async function getPipelineData(): Promise<PipelineResponse> {
           TO_CHAR(MIN(time::timestamp), 'YYYY-MM-DD"T"HH24:MI') AS min_t,
           TO_CHAR(MAX(time::timestamp), 'YYYY-MM-DD"T"HH24:MI') AS max_t,
           COALESCE(SUM(CASE WHEN precipitation_probability IS NULL THEN 1 ELSE 0 END), 0)::text AS null_prob
-        FROM public.cuaca_jabar_silver_clean
+        FROM public.cuaca_jabar_elt_clean
         GROUP BY city
         ORDER BY city
       `,
@@ -140,7 +150,7 @@ export async function getPipelineData(): Promise<PipelineResponse> {
         SELECT
           TO_CHAR(time::timestamp::date, 'DD Mon YYYY') AS day,
           COUNT(*)::text AS rows
-        FROM public.cuaca_jabar_silver_clean
+        FROM public.cuaca_jabar_elt_clean
         GROUP BY time::timestamp::date
         ORDER BY time::timestamp::date DESC
         LIMIT 10
@@ -151,6 +161,7 @@ export async function getPipelineData(): Promise<PipelineResponse> {
   const s = silverRows[0];
   const bCnt = Number(b?.cnt ?? 0);
   const sCnt = Number(s?.cnt ?? 0);
+  const etlCnt = Number(etlRows[0]?.cnt ?? 0);
   const gCnt = Number(goldRows[0]?.cnt ?? 0);
   const dupCnt = Number(dupRows[0]?.dup_cnt ?? 0);
   const sNull = Number(s?.null_prob ?? 0);
@@ -170,7 +181,7 @@ export async function getPipelineData(): Promise<PipelineResponse> {
       source: "supabase",
       checkedAt: new Date().toISOString(),
       databaseConnected: true,
-      cadenceNote: "Koneksi langsung Supabase PostgreSQL · jadwal inkremental harian GitHub Actions (H−2)",
+      cadenceNote: "Koneksi langsung Supabase PostgreSQL · sinkronisasi harian ETL & ELT via GitHub Actions (H−2)",
     },
     parity: {
       bronzeRows: bCnt,
@@ -181,10 +192,16 @@ export async function getPipelineData(): Promise<PipelineResponse> {
       silverNullProb: sNull,
       silverMinTime: s?.min_t ?? null,
       silverMaxTime: s?.max_t ?? null,
+      etlCleanRows: etlCnt,
       goldRows: gCnt,
       rowDiffBronzeSilver: diff,
       duplicateKeys: dupCnt,
-      isHealthy: diff === 0 && sNull === 0 && dupCnt === 0 && gCnt === 12,
+      isHealthy:
+        diff === 0 &&
+        sNull === 0 &&
+        dupCnt === 0 &&
+        gCnt === 12 &&
+        etlCnt === sCnt,
     },
     cityCoverage: cityRows.map((r) => ({
       city: r.city,
