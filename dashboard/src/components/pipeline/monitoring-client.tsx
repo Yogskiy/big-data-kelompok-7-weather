@@ -12,7 +12,7 @@ import { Button } from "@/components/ui/button";
 import { ErrorDataState } from "@/components/ui/data-states";
 
 async function fetchPipeline(): Promise<PipelineResponse> {
-  const res = await fetch("/api/pipeline", { cache: "no-store" });
+  const res = await fetch("/api/pipeline?fresh=1", { cache: "no-store" });
   if (!res.ok) {
     const body = (await res.json().catch(() => ({}))) as { error?: string };
     throw new Error(body.error ?? "Gagal memeriksa status pipeline.");

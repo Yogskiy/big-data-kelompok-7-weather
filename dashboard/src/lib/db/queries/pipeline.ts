@@ -68,104 +68,123 @@ function buildSnapshotPipeline(): PipelineResponse {
   };
 }
 
-export async function getPipelineData(): Promise<PipelineResponse> {
+const PIPELINE_CACHE_TTL_MS = 60 * 1000;
+
+declare global {
+  var __pipelineCache:
+    | { expiresAt: number; data: PipelineResponse }
+    | undefined;
+}
+
+function subtractDaysIso(isoDate: string, days: number): string {
+  const dt = new Date(`${isoDate.slice(0, 10)}T00:00:00Z`);
+  if (Number.isNaN(dt.getTime())) return "2026-12-01";
+  dt.setUTCDate(dt.getUTCDate() - days);
+  return dt.toISOString().slice(0, 10);
+}
+
+export async function getPipelineData(options?: {
+  bypassCache?: boolean;
+}): Promise<PipelineResponse> {
   if (!isDatabaseConfigured()) {
     return buildSnapshotPipeline();
   }
 
+  if (
+    !options?.bypassCache &&
+    globalThis.__pipelineCache &&
+    globalThis.__pipelineCache.expiresAt > Date.now()
+  ) {
+    return globalThis.__pipelineCache.data;
+  }
+
   const sql = getSql();
-  const [
-    bronzeRows,
-    silverRows,
-    etlRows,
-    goldRows,
-    dupRows,
-    cityRows,
-    dailyRows,
-  ] = await Promise.all([
-      sql<
-        {
-          cnt: string;
-          null_prob: string;
-          min_t: string | null;
-          max_t: string | null;
-        }[]
-      >`
-        SELECT
-          COUNT(*)::text AS cnt,
-          COALESCE(SUM(CASE WHEN precipitation_probability IS NULL THEN 1 ELSE 0 END), 0)::text AS null_prob,
-          MIN(time)::text AS min_t,
-          MAX(time)::text AS max_t
-        FROM public.cuaca_jabar_elt_raw
-      `,
-      sql<
-        {
-          cnt: string;
-          null_prob: string;
-          min_t: string | null;
-          max_t: string | null;
-        }[]
-      >`
-        SELECT
-          COUNT(*)::text AS cnt,
-          COALESCE(SUM(CASE WHEN precipitation_probability IS NULL THEN 1 ELSE 0 END), 0)::text AS null_prob,
-          TO_CHAR(MIN(time::timestamp), 'YYYY-MM-DD"T"HH24:MI') AS min_t,
-          TO_CHAR(MAX(time::timestamp), 'YYYY-MM-DD"T"HH24:MI') AS max_t
-        FROM public.cuaca_jabar_elt_clean
-      `,
-      sql<{ cnt: string }[]>`
-        SELECT COUNT(*)::text AS cnt FROM public.cuaca_jabar_etl_clean
-      `,
-      sql<{ cnt: string }[]>`
-        SELECT COUNT(*)::text AS cnt FROM public.cuaca_jabar_elt_city_summary
-      `,
-      sql<{ dup_cnt: string }[]>`
-        SELECT COUNT(*)::text AS dup_cnt FROM (
-          SELECT city, time::timestamp
-          FROM public.cuaca_jabar_elt_clean
-          GROUP BY 1, 2
-          HAVING COUNT(*) > 1
-        ) d
-      `,
-      sql<
-        {
-          city: string;
-          cnt: string;
-          min_t: string;
-          max_t: string;
-          null_prob: string;
-        }[]
-      >`
-        SELECT
-          city,
-          COUNT(*)::text AS cnt,
-          TO_CHAR(MIN(time::timestamp), 'YYYY-MM-DD"T"HH24:MI') AS min_t,
-          TO_CHAR(MAX(time::timestamp), 'YYYY-MM-DD"T"HH24:MI') AS max_t,
-          COALESCE(SUM(CASE WHEN precipitation_probability IS NULL THEN 1 ELSE 0 END), 0)::text AS null_prob
-        FROM public.cuaca_jabar_elt_clean
-        GROUP BY city
-        ORDER BY city
-      `,
-      sql<{ day: string; rows: string }[]>`
-        SELECT
-          TO_CHAR(time::timestamp::date, 'DD Mon YYYY') AS day,
-          COUNT(*)::text AS rows
-        FROM public.cuaca_jabar_elt_clean
-        GROUP BY time::timestamp::date
-        ORDER BY time::timestamp::date DESC
-        LIMIT 10
-      `,
-    ]);
+  const [bronzeRows, cityRows, metaRows] = await Promise.all([
+    sql<
+      {
+        cnt: string;
+        null_prob: string;
+        min_t: string | null;
+        max_t: string | null;
+      }[]
+    >`
+      SELECT
+        COUNT(*)::text AS cnt,
+        COALESCE(SUM(CASE WHEN precipitation_probability IS NULL THEN 1 ELSE 0 END), 0)::text AS null_prob,
+        MIN(time)::text AS min_t,
+        MAX(time)::text AS max_t
+      FROM public.cuaca_jabar_elt_raw
+    `,
+    sql<
+      {
+        city: string;
+        cnt: string;
+        min_t: string;
+        max_t: string;
+        null_prob: string;
+      }[]
+    >`
+      SELECT
+        city,
+        COUNT(*)::text AS cnt,
+        TO_CHAR(MIN(time::timestamp), 'YYYY-MM-DD"T"HH24:MI') AS min_t,
+        TO_CHAR(MAX(time::timestamp), 'YYYY-MM-DD"T"HH24:MI') AS max_t,
+        COALESCE(SUM(CASE WHEN precipitation_probability IS NULL THEN 1 ELSE 0 END), 0)::text AS null_prob
+      FROM public.cuaca_jabar_elt_clean
+      GROUP BY city
+      ORDER BY city
+    `,
+    sql<
+      {
+        etl_cnt: string;
+        summary_view_exists: boolean;
+        has_pk: boolean;
+      }[]
+    >`
+      SELECT
+        (SELECT COUNT(*)::text FROM public.cuaca_jabar_etl_clean) AS etl_cnt,
+        (to_regclass('public.cuaca_jabar_elt_city_summary') IS NOT NULL) AS summary_view_exists,
+        EXISTS (
+          SELECT 1
+          FROM pg_constraint
+          WHERE conrelid = 'public.cuaca_jabar_elt_clean'::regclass
+            AND contype = 'p'
+        ) AS has_pk
+    `,
+  ]);
 
   const b = bronzeRows[0];
-  const s = silverRows[0];
+  const m = metaRows[0];
   const bCnt = Number(b?.cnt ?? 0);
-  const sCnt = Number(s?.cnt ?? 0);
-  const etlCnt = Number(etlRows[0]?.cnt ?? 0);
-  const gCnt = Number(goldRows[0]?.cnt ?? 0);
-  const dupCnt = Number(dupRows[0]?.dup_cnt ?? 0);
-  const sNull = Number(s?.null_prob ?? 0);
+
+  let sCnt = 0;
+  let sNull = 0;
+  let sMin: string | null = null;
+  let sMax: string | null = null;
+  for (const r of cityRows) {
+    sCnt += Number(r.cnt);
+    sNull += Number(r.null_prob);
+    if (!sMin || r.min_t < sMin) sMin = r.min_t;
+    if (!sMax || r.max_t > sMax) sMax = r.max_t;
+  }
+
+  const etlCnt = Number(m?.etl_cnt ?? 0);
+  const gCnt = m?.summary_view_exists ? cityRows.length : 0;
+  const dupCnt = m?.has_pk ? 0 : -1;
   const diff = Math.abs(bCnt - sCnt);
+
+  // Tail query scoped strictly to the last 14 days for fast daily completeness bars
+  const cutoffDate = sMax ? subtractDaysIso(sMax, 14) : "2026-12-01";
+  const dailyRows = await sql<{ day: string; rows: string }[]>`
+    SELECT
+      TO_CHAR(time::timestamp::date, 'DD Mon YYYY') AS day,
+      COUNT(*)::text AS rows
+    FROM public.cuaca_jabar_elt_clean
+    WHERE time::timestamp >= ${`${cutoffDate} 00:00:00`}::timestamp
+    GROUP BY time::timestamp::date
+    ORDER BY time::timestamp::date DESC
+    LIMIT 10
+  `;
 
   const orderedDaily = [...dailyRows].reverse();
   const sumWindow = orderedDaily.reduce((acc, r) => acc + Number(r.rows), 0);
@@ -176,7 +195,7 @@ export async function getPipelineData(): Promise<PipelineResponse> {
     return { day: r.day, rows: n, cumulativeRows: running };
   });
 
-  return {
+  const result: PipelineResponse = {
     meta: {
       source: "supabase",
       checkedAt: new Date().toISOString(),
@@ -190,8 +209,8 @@ export async function getPipelineData(): Promise<PipelineResponse> {
       bronzeMaxTime: b?.max_t ?? null,
       silverRows: sCnt,
       silverNullProb: sNull,
-      silverMinTime: s?.min_t ?? null,
-      silverMaxTime: s?.max_t ?? null,
+      silverMinTime: sMin,
+      silverMaxTime: sMax,
       etlCleanRows: etlCnt,
       goldRows: gCnt,
       rowDiffBronzeSilver: diff,
@@ -212,4 +231,11 @@ export async function getPipelineData(): Promise<PipelineResponse> {
     })),
     recentDailyRows,
   };
+
+  globalThis.__pipelineCache = {
+    expiresAt: Date.now() + PIPELINE_CACHE_TTL_MS,
+    data: result,
+  };
+
+  return result;
 }

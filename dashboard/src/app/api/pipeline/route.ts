@@ -1,10 +1,12 @@
 import { connection, NextResponse } from "next/server";
 import { getPipelineData } from "@/lib/db/queries/pipeline";
 
-export async function GET() {
+export async function GET(request: Request) {
   await connection();
+  const { searchParams } = new URL(request.url);
+  const bypassCache = searchParams.get("fresh") === "1";
   try {
-    const data = await getPipelineData();
+    const data = await getPipelineData({ bypassCache });
     return NextResponse.json(data, {
       status: 200,
       headers: { "Cache-Control": "no-store" },

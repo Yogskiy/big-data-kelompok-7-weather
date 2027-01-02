@@ -198,16 +198,16 @@ async function querySupabaseOverview(
           COALESCE(SUM(CASE WHEN prev_p > 0 AND precipitation > 0 AND ts - prev_ts = interval '1 hour' THEN 1 ELSE 0 END), 0)::text AS persist_num
         FROM ordered
       `,
-      sql<{ city: string; ts: string; precipitation: string }[]>`
+      sql<{ city: string; ts: string; precip_text: string }[]>`
         SELECT
           city,
           TO_CHAR(time::timestamp, 'YYYY-MM-DD"T"HH24:MI') AS ts,
-          precipitation::text AS precipitation
+          precipitation::text AS precip_text
         FROM public.cuaca_jabar_elt_clean
         WHERE time::timestamp >= ${startTs}::timestamp
           AND time::timestamp <= ${endTs}::timestamp
           ${cityFilter}
-        ORDER BY precipitation DESC, time::timestamp ASC
+        ORDER BY precipitation DESC NULLS LAST, time::timestamp ASC
         LIMIT 1
       `,
       sql<{ hour: number; total: string; rain_hours: string }[]>`
