@@ -132,3 +132,15 @@
 .tabular-nums {
   font-variant-numeric: tabular-nums;
 }
+
+.jabar-editorial-popup .maplibregl-popup-content {
+  background: transparent;
+  padding: 0;
+  box-shadow: none;
+  border-radius: 2px;
+}
+
+.jabar-editorial-popup .maplibregl-popup-tip {
+  border-top-color: #112d2a;
+  border-bottom-color: #112d2a;
+}
