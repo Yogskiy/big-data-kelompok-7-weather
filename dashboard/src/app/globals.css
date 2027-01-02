@@ -1,0 +1,134 @@
+@import "tailwindcss";
+
+:root {
+  /* Jabar Weather Intelligence — Minimalist Editorial (DESIGN.md) */
+  --surface: #fbfbf7;
+  --on-surface: #112d2a;
+  --primary: #112d2a;
+  --on-primary: #fbfbf7;
+  --accent: #ce502e;
+  --on-accent: #0b0b0b;
+  --surface-tinted: #f2f0e6;
+  --on-surface-muted: #4f6562;
+  --outline: #dcd9ce;
+
+  /* Map palette */
+  --map-water: #e6ecef;
+  --map-grid: #d6dfe4;
+  --map-neighbor: #efece2;
+  --map-neighbor-outline: #d4d0c2;
+  --map-land: #e6ece3;
+  --map-contour: #bfcac1;
+
+  /* Semantic status palette (muted editorial tones) */
+  --status-success: #215a42;
+  --status-warning: #a65d1e;
+  --status-error: #a63426;
+
+  /* shadcn/ui semantic bridge (full hex values for Tailwind v4) */
+  --background: #fbfbf7;
+  --foreground: #112d2a;
+  --card: #fbfbf7;
+  --card-foreground: #112d2a;
+  --popover: #fbfbf7;
+  --popover-foreground: #112d2a;
+  --secondary: #f2f0e6;
+  --secondary-foreground: #112d2a;
+  --muted: #f2f0e6;
+  --muted-foreground: #4f6562;
+  --destructive: #a63426;
+  --destructive-foreground: #fbfbf7;
+  --border: #dcd9ce;
+  --input: #dcd9ce;
+  --ring: #112d2a;
+  --radius: 2px;
+}
+
+@theme inline {
+  /* Design system colors */
+  --color-surface: var(--surface);
+  --color-on-surface: var(--on-surface);
+  --color-primary: var(--primary);
+  --color-on-primary: var(--on-primary);
+  --color-accent: var(--accent);
+  --color-on-accent: var(--on-accent);
+  --color-surface-tinted: var(--surface-tinted);
+  --color-on-surface-muted: var(--on-surface-muted);
+  --color-outline: var(--outline);
+
+  --color-map-water: var(--map-water);
+  --color-map-grid: var(--map-grid);
+  --color-map-neighbor: var(--map-neighbor);
+  --color-map-neighbor-outline: var(--map-neighbor-outline);
+  --color-map-land: var(--map-land);
+  --color-map-contour: var(--map-contour);
+
+  --color-status-success: var(--status-success);
+  --color-status-warning: var(--status-warning);
+  --color-status-error: var(--status-error);
+
+  /* shadcn semantic colors */
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+
+  /* Typography */
+  --font-headline: var(--font-newsreader), Georgia, serif;
+  --font-narrative: var(--font-newsreader), Georgia, serif;
+  --font-metric: var(--font-newsreader), Georgia, serif;
+  --font-title: var(--font-newsreader), Georgia, serif;
+  --font-body: var(--font-inter), system-ui, -apple-system, sans-serif;
+  --font-label: var(--font-inter), system-ui, -apple-system, sans-serif;
+  --font-caption: var(--font-inter), system-ui, -apple-system, sans-serif;
+  --font-sans: var(--font-inter), system-ui, -apple-system, sans-serif;
+  --font-serif: var(--font-newsreader), Georgia, serif;
+
+  /* Border radius */
+  --radius-sm: 2px;
+  --radius-md: 4px;
+  --radius-lg: 4px;
+
+  /* Transitions */
+  --duration-state-change: 120ms;
+  --ease-state-change: ease-out;
+}
+
+@layer base {
+  * {
+    border-color: var(--outline);
+  }
+
+  html {
+    background-color: var(--surface);
+    color: var(--on-surface);
+    font-family: var(--font-body);
+  }
+
+  body {
+    background-color: var(--surface);
+    color: var(--on-surface);
+    font-family: var(--font-body);
+    overflow-x: hidden;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: 2px;
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
